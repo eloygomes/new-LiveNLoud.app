@@ -60,6 +60,8 @@ describe("EventModal", () => {
         target: { value: "friend@example.com guest@example.com" },
       },
     );
+    fireEvent.click(screen.getByRole("button", { name: "Guitar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use color #f43f5e" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Event" }));
 
     await waitFor(() => {
@@ -69,6 +71,10 @@ describe("EventModal", () => {
           description: "Full run-through",
           invitedUsersText: "friend@example.com guest@example.com",
           allowGuestEdit: true,
+          metadata: expect.objectContaining({
+            icon: "guitar",
+            iconColor: "#f43f5e",
+          }),
         }),
       );
     });

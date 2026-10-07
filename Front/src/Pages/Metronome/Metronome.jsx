@@ -754,7 +754,7 @@ function Metronome() {
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[goldenrod]">Listening level</p>
-                    <h2 className="mt-1 text-[1.05rem] font-bold text-black">Keep the click in the mix.</h2>
+                    <h2 className="mt-1 text-[1.05rem] font-bold text-black">VOLUME</h2>
                   </div>
                   <button type="button" className="flex min-h-11 min-w-11 items-center justify-center rounded-[12px] bg-white shadow-[0_6px_14px_rgba(0,0,0,0.07)]" onClick={() => setIsMuted((current) => !current)} aria-label={isMuted ? "Unmute metronome" : "Mute metronome"} aria-pressed={isMuted}>
                     {isMuted ? <FaVolumeMute /> : <FaVolumeUp />}

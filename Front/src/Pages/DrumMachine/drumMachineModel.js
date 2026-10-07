@@ -12,7 +12,7 @@ export const VOICE_LABELS = {
 export const BARS = 4;
 export const STEPS = 16;
 
-export const emptyStep = () => ({ active: false, velocity: 0.82, probability: 1, microTiming: 0 });
+export const emptyStep = () => ({ active: false, velocity: 0.82, probability: 1, microTiming: 0, flam: false });
 
 export function createPattern(name = "New pattern") {
   return {
@@ -20,6 +20,9 @@ export function createPattern(name = "New pattern") {
     name,
     version: 1,
     updatedAt: new Date().toISOString(),
+    stepCount: STEPS,
+    resolution: "16n",
+    timeSignature: "4/4",
     banks: Object.fromEntries(["A", "B"].map((bank) => [bank,
       Object.fromEntries(DRUM_VOICES.map((voice) => [voice,
         Array.from({ length: BARS }, () => Array.from({ length: STEPS }, emptyStep)),
@@ -84,6 +87,9 @@ export const GROOVE_PRESETS = [
 
 export function applyGroovePreset(pattern, bank, preset) {
   const next = structuredClone(pattern);
+  next.stepCount = STEPS;
+  next.resolution = "16n";
+  next.timeSignature = "4/4";
   DRUM_VOICES.forEach((voice) => {
     for (let bar = 0; bar < BARS; bar += 1) {
       next.banks[bank][voice][bar] = Array.from({ length: STEPS }, (_, step) => ({

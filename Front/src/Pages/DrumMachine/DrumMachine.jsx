@@ -7,6 +7,8 @@ import { downloadJson, loadProject, loadVoiceSamples, saveProject, saveVoiceSamp
 import DrumKnob from "./DrumKnob";
 import { VOICE_CONTROLS, createDefaultVoiceParameters } from "./voiceControls";
 import { MACHINE_PROFILES } from "./machineProfiles";
+import GrooveLibraryModal from "./GrooveLibraryModal";
+import { applyLibraryPreset } from "./patternLibrary/grooveLibrary";
 import "./DrumMachine.css";
 
 const projectSchema = z.object({ pattern: z.object({ banks: z.object({ A: z.record(z.string(), z.any()), B: z.record(z.string(), z.any()) }) }), bpm: z.number().min(40).max(240) }).passthrough();
@@ -30,6 +32,7 @@ export default function DrumMachine() {
   const [clipboard, setClipboard] = useState(null);
   const [notice, setNotice] = useState("Ready — press Play to unlock audio");
   const [grooveIndex, setGrooveIndex] = useState(-1);
+  const [grooveLibraryOpen, setGrooveLibraryOpen] = useState(false);
   const [voiceParameters, setVoiceParameters] = useState(createDefaultVoiceParameters);
   const [machine, setMachine] = useState("tr808");
   const [sampleNames, setSampleNames] = useState({});
@@ -42,13 +45,15 @@ export default function DrumMachine() {
   const sampleUrlsRef = useRef([]);
 
   const project = useMemo(() => ({ id: "last-project", version: 1, machine, pattern, bpm, swing, volume, muted, soloed, activeBars, voiceParameters }), [machine, pattern, bpm, swing, volume, muted, soloed, activeBars, voiceParameters]);
-  stateRef.current = { pattern, bank, muted, soloed, activeBars };
+  const stepCount = pattern.stepCount || pattern.banks?.[bank]?.kick?.[0]?.length || STEPS;
+  const resolution = pattern.resolution || "16n";
+  stateRef.current = { pattern, bank, muted, soloed, activeBars, stepCount };
 
   useEffect(() => {
     document.title = "Drum Machine | Sustenido";
     loadProject().then((saved) => {
       if (!saved) return;
-      setPattern(saved.pattern); setBpm(saved.bpm); setSwing(saved.swing || 0); setVolume(saved.volume ?? 0.78);
+      setPattern({ ...saved.pattern, stepCount: saved.pattern.stepCount || saved.pattern.banks?.A?.kick?.[0]?.length || STEPS, resolution: saved.pattern.resolution || "16n", timeSignature: saved.pattern.timeSignature || "4/4" }); setBpm(saved.bpm); setSwing(saved.swing || 0); setVolume(saved.volume ?? 0.78);
       setMuted(saved.muted || {}); setSoloed(saved.soloed || {}); setNotice("Last project restored");
       setActiveBars(saved.activeBars?.length ? saved.activeBars : [0]);
       if (saved.voiceParameters) setVoiceParameters((current) => ({ ...current, ...saved.voiceParameters }));
@@ -63,21 +68,23 @@ export default function DrumMachine() {
 
   useEffect(() => {
     const engine = new DrumAudioEngine((step, activeBar, hits = []) => {
-      setPlayhead(step % STEPS); setBar(activeBar); setActiveVoices(hits.map((hit) => hit.voice));
+      const currentStepCount = stateRef.current.stepCount || STEPS;
+      setPlayhead(step % currentStepCount); setBar(activeBar); setActiveVoices(hits.map((hit) => hit.voice));
       window.clearTimeout(voiceFlashTimerRef.current);
       voiceFlashTimerRef.current = window.setTimeout(() => setActiveVoices([]), 95);
     });
     engine.setPatternReader((absoluteStep) => {
       const current = stateRef.current;
       const loopBars = current.activeBars.length ? current.activeBars : [0];
-      const loopStep = absoluteStep % (loopBars.length * STEPS);
-      const activeBar = loopBars[Math.floor(loopStep / STEPS)];
-      const step = loopStep % STEPS;
+      const currentStepCount = current.stepCount || STEPS;
+      const loopStep = absoluteStep % (loopBars.length * currentStepCount);
+      const activeBar = loopBars[Math.floor(loopStep / currentStepCount)];
+      const step = loopStep % currentStepCount;
       const hasSolo = Object.values(current.soloed).some(Boolean);
       const hits = DRUM_VOICES.flatMap((item) => {
         const beat = current.pattern.banks[current.bank][item][activeBar][step];
         const audible = hasSolo ? current.soloed[item] : !current.muted[item];
-        return beat.active && audible && Math.random() <= (beat.probability ?? 1) ? [{ voice: item, velocity: beat.velocity }] : [];
+        return beat.active && audible && Math.random() <= (beat.probability ?? 1) ? [{ voice: item, velocity: beat.velocity, flam: Boolean(beat.flam) }] : [];
       });
       return { hits, bar: activeBar };
     });
@@ -99,6 +106,7 @@ export default function DrumMachine() {
   useEffect(() => { engineRef.current?.setVolume(volume); }, [volume]);
   useEffect(() => { engineRef.current?.setVoiceParameters(voiceParameters); }, [voiceParameters]);
   useEffect(() => { engineRef.current?.setMachine(machine); setNotice(`${MACHINE_PROFILES.find((profile) => profile.id === machine)?.name || "Machine"} sound profile selected`); }, [machine]);
+  useEffect(() => { engineRef.current?.setTiming(stepCount, resolution); }, [stepCount, resolution]);
 
   useEffect(() => {
     const keydown = (event) => {
@@ -153,6 +161,13 @@ export default function DrumMachine() {
     setNotice(`${preset.name} loaded in Pattern ${bank}`);
   };
   const clearPattern = () => { if (window.confirm("Clear both patterns and all four bars?")) setPattern(createEmptyPattern()); };
+  const loadLibraryPreset = (preset) => {
+    setPattern((current) => applyLibraryPreset(current, bank, preset));
+    setBar(0);
+    setActiveBars([0, 1, 2, 3]);
+    setGrooveLibraryOpen(false);
+    setNotice(`${preset.name} loaded in Pattern ${bank}`);
+  };
   const copyBar = () => { setClipboard(clone(Object.fromEntries(DRUM_VOICES.map((v) => [v, pattern.banks[bank][v][bar]])))); setNotice(`Bar ${bar + 1} copied`); };
   const pasteBar = () => { if (!clipboard) return; setPattern((current) => { const next = clone(current); DRUM_VOICES.forEach((v) => { next.banks[bank][v][bar] = clone(clipboard[v]); }); return next; }); setNotice(`Pasted to bar ${bar + 1}`); };
   const importProject = async (event) => {
@@ -175,6 +190,7 @@ export default function DrumMachine() {
 
   return (
     <div className={`drum-page machine-${machine} ${visualTheme === "neumorphic" ? "neumorphic-theme" : "hardware-theme"}`}>
+      <GrooveLibraryModal open={grooveLibraryOpen} onClose={() => setGrooveLibraryOpen(false)} onSelect={loadLibraryPreset} />
       <section className="drum-shell" aria-label="Sustenido drum machine">
         <header className="drum-header">
           <div><p>SUSTENIDO INSTRUMENTS</p><h1>DRUM MACHINE</h1></div>
@@ -208,9 +224,9 @@ export default function DrumMachine() {
         </div>
 
         <div className="sequencer">
-          <div className="loop-bars"><strong>LOOP BARS</strong>{Array.from({ length: BARS }, (_, i) => <button key={i} className={activeBars.includes(i) ? "active" : ""} aria-pressed={activeBars.includes(i)} onClick={() => toggleLoopBar(i)}>{i + 1}</button>)}<span>Only highlighted bars will play</span><button className="groove-button" onClick={loadNextGroove}><FaRandom /> GROOVE: {grooveIndex < 0 ? "LOAD EXAMPLE" : GROOVE_PRESETS[grooveIndex].name}</button></div>
+          <div className="loop-bars"><strong>LOOP BARS</strong>{Array.from({ length: BARS }, (_, i) => <button key={i} className={activeBars.includes(i) ? "active" : ""} aria-pressed={activeBars.includes(i)} onClick={() => toggleLoopBar(i)}>{i + 1}</button>)}<span>Only highlighted bars will play</span><button className="groove-button" onClick={loadNextGroove}><FaRandom /> GROOVE: {grooveIndex < 0 ? "LOAD EXAMPLE" : GROOVE_PRESETS[grooveIndex].name}</button><button className="groove-library-button" onClick={() => setGrooveLibraryOpen(true)}>GROOVE LIBRARY</button></div>
           <div className="sequence-tools"><strong>{VOICE_LABELS[voice]}</strong><div className="step-legend"><i /> Normal <i /> Accent <i /> Off</div><button onClick={clearVoice}>Clear voice</button><button onClick={() => setPattern((p) => randomizeBar(p, bank, bar))}><FaRandom /> Random</button><button onClick={copyBar}>Copy</button><button disabled={!clipboard} onClick={pasteBar}>Paste</button><button onClick={clearPattern}><FaTrash /> Pattern</button></div>
-          <div className="steps">{pattern.banks[bank][voice][bar].map((step, index) => <button key={index} title="Click: normal → accent → off" aria-label={`Step ${index + 1}${step.active ? step.velocity === 1 ? ", accented" : ", active" : ""}`} onClick={() => updateStep(index)} className={`${step.active ? step.velocity === 1 ? "accent" : "on" : ""} ${playing && playhead === index ? "playhead" : ""}`}><span>{index + 1}</span></button>)}</div>
+          <div className="steps" style={{ "--step-count": stepCount }}>{pattern.banks[bank][voice][bar].map((step, index) => <button key={index} title="Click: normal → accent → off" aria-label={`Step ${index + 1}${step.active ? step.velocity === 1 ? ", accented" : ", active" : ""}`} onClick={() => updateStep(index)} className={`${step.active ? step.velocity === 1 ? "accent" : "on" : ""} ${playing && playhead === index ? "playhead" : ""}`}><span>{index + 1}</span></button>)}</div>
           <div className="transport"><button className="stop" onClick={() => { engineRef.current.stop(); setPlaying(false); setPlayhead(0); setBar(activeBars[0]); setActiveVoices([]); setNotice("Stopped — returned to first active bar"); }}><FaStop /><span>STOP</span></button><button className="play" onClick={togglePlay}>{playing ? <FaPause /> : <FaPlay />}<span>{playing ? "PAUSE" : "PLAY"}</span></button><p aria-live="polite">Space: Play/Pause · {notice}</p></div>
         </div>
       </section>

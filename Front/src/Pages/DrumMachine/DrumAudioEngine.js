@@ -11,6 +11,8 @@ export class DrumAudioEngine {
     this.voiceParameters = {};
     this.customPlayers = {};
     this.machine = "tr808";
+    this.stepCount = 16;
+    this.resolution = "16n";
   }
 
   async init() {
@@ -57,6 +59,16 @@ export class DrumAudioEngine {
   setBpm(value) { Tone.getTransport().bpm.rampTo(value, 0.05); }
   setSwing(value) { const t = Tone.getTransport(); t.swingSubdivision = "16n"; t.swing = value; }
   setVolume(value) { if (this.master) this.master.gain.rampTo(value, 0.03); }
+  setTiming(stepCount = 16, resolution = "16n") {
+    const changed = this.stepCount !== stepCount || this.resolution !== resolution;
+    this.stepCount = stepCount;
+    this.resolution = resolution;
+    if (changed && this.scheduleId !== null) {
+      Tone.getTransport().clear(this.scheduleId);
+      this.scheduleId = null;
+      this.step = 0;
+    }
+  }
   setMachine(machine) { this.machine = MACHINE_SOUND_PROFILES[machine] ? machine : "tr808"; this.applyMachineProfile(); }
   applyMachineProfile() {
     if (!this.master) return;
@@ -107,7 +119,7 @@ export class DrumAudioEngine {
     if (this.cymbal && p.cymbal) { this.cymbal.volume.rampTo(db(p.cymbal.Level, -26), 0.02); this.cymbal.envelope.decay = 0.25 + (p.cymbal.Decay / 100) * 1.2; }
   }
 
-  trigger(voice, velocity = 0.82, time = Tone.now()) {
+  trigger(voice, velocity = 0.82, time = Tone.now(), flam = false) {
     if (!this.master) return;
     const custom = this.customPlayers[voice];
     if (custom?.loaded) {
@@ -142,6 +154,10 @@ export class DrumAudioEngine {
       cymbal: () => this.cymbal.triggerAttackRelease(0.9, time, velocity),
     };
     map[voice]?.();
+    if (flam) {
+      time += 0.028;
+      map[voice]?.();
+    }
   }
 
   async play() {
@@ -151,10 +167,10 @@ export class DrumAudioEngine {
       this.scheduleId = transport.scheduleRepeat((time) => {
         const scheduledStep = this.step;
         const snapshot = this.patternReader?.(scheduledStep);
-        snapshot?.hits.forEach(({ voice, velocity }) => this.trigger(voice, velocity, time));
+        snapshot?.hits.forEach(({ voice, velocity, flam }) => this.trigger(voice, velocity, time, flam));
         Tone.getDraw().schedule(() => this.onStep?.(scheduledStep, snapshot?.bar ?? 0, snapshot?.hits ?? []), time);
-        this.step = (this.step + 1) % 64;
-      }, "16n");
+        this.step = (this.step + 1) % (this.stepCount * 4);
+      }, this.resolution);
     }
     transport.start();
   }

@@ -1,18 +1,91 @@
 // src/Pages/Metronome/Stopwatch.jsx
 import { useEffect, useState, useRef } from "react";
 import { createCalendarEvent } from "../../Tools/Controllers";
+import EventAppearancePicker from "../Calendar/EventAppearancePicker";
+
+const STOPWATCH_STORAGE_KEY = "sustenido.metronome.stopwatch.v1";
+
+const emptySession = {
+  stopwatchTime: 0,
+  lapTime: 0,
+  isStopwatchRunning: false,
+  laps: [],
+  sessionStartedAt: null,
+  sessionEndedAt: null,
+  stopwatchStartedAt: null,
+  lapStartedAt: null,
+};
+
+function readStoredSession() {
+  if (typeof window === "undefined") return emptySession;
+
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(STOPWATCH_STORAGE_KEY));
+    if (!stored || typeof stored !== "object") return emptySession;
+
+    const now = Date.now();
+    const isRunning = Boolean(stored.isStopwatchRunning);
+    return {
+      ...emptySession,
+      ...stored,
+      laps: Array.isArray(stored.laps) ? stored.laps : [],
+      isStopwatchRunning: isRunning,
+      stopwatchTime:
+        isRunning && stored.stopwatchStartedAt
+          ? Math.max(0, now - stored.stopwatchStartedAt)
+          : Number(stored.stopwatchTime) || 0,
+      lapTime:
+        isRunning && stored.lapStartedAt
+          ? Math.max(0, now - stored.lapStartedAt)
+          : Number(stored.lapTime) || 0,
+    };
+  } catch {
+    return emptySession;
+  }
+}
+
+function storeSession(session) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STOPWATCH_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    // The stopwatch still works when private browsing blocks local storage.
+  }
+}
+
+function clearStoredSession() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(STOPWATCH_STORAGE_KEY);
+  } catch {
+    // Ignore unavailable local storage.
+  }
+}
 
 const Stopwatch = ({ variant = "default", bpm = 120 }) => {
-  const [stopwatchTime, setStopwatchTime] = useState(0);
-  const [lapTime, setLapTime] = useState(0);
-  const [isStopwatchRunning, setIsStopwatchRunning] = useState(false);
-  const [laps, setLaps] = useState([]);
-  const [sessionStartedAt, setSessionStartedAt] = useState(null);
-  const [sessionEndedAt, setSessionEndedAt] = useState(null);
+  const initialSessionRef = useRef(null);
+  if (!initialSessionRef.current) initialSessionRef.current = readStoredSession();
+  const initialSession = initialSessionRef.current;
+  const [stopwatchTime, setStopwatchTime] = useState(initialSession.stopwatchTime);
+  const [lapTime, setLapTime] = useState(initialSession.lapTime);
+  const [isStopwatchRunning, setIsStopwatchRunning] = useState(initialSession.isStopwatchRunning);
+  const [laps, setLaps] = useState(initialSession.laps);
+  const [sessionStartedAt, setSessionStartedAt] = useState(
+    initialSession.sessionStartedAt ? new Date(initialSession.sessionStartedAt) : null,
+  );
+  const [sessionEndedAt, setSessionEndedAt] = useState(
+    initialSession.sessionEndedAt ? new Date(initialSession.sessionEndedAt) : null,
+  );
   const [saveStatus, setSaveStatus] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [trainingName, setTrainingName] = useState("");
+  const [lapNames, setLapNames] = useState([]);
+  const [eventIcon, setEventIcon] = useState("metronome");
+  const [eventIconColor, setEventIconColor] = useState("#daa520");
   const stopwatchIntervalRef = useRef(null);
-  const lapStartTimeRef = useRef(null);
+  const stopwatchStartTimeRef = useRef(initialSession.stopwatchStartedAt);
+  const lapStartTimeRef = useRef(initialSession.lapStartedAt);
 
   const formatTime = (time) => {
     const hours = Math.floor(time / 3600000);
@@ -34,17 +107,45 @@ const Stopwatch = ({ variant = "default", bpm = 120 }) => {
 
   const handleStopwatchStartStop = () => {
     if (isStopwatchRunning) {
+      const stoppedAt = new Date();
+      const finalStopwatchTime = Date.now() - stopwatchStartTimeRef.current;
+      const finalLapTime = Date.now() - lapStartTimeRef.current;
       setIsStopwatchRunning(false);
       clearInterval(stopwatchIntervalRef.current);
-      setSessionEndedAt(new Date());
+      setStopwatchTime(finalStopwatchTime);
+      setLapTime(finalLapTime);
+      setSessionEndedAt(stoppedAt);
+      storeSession({
+        stopwatchTime: finalStopwatchTime,
+        lapTime: finalLapTime,
+        isStopwatchRunning: false,
+        laps,
+        sessionStartedAt: sessionStartedAt?.toISOString() || null,
+        sessionEndedAt: stoppedAt.toISOString(),
+        stopwatchStartedAt: null,
+        lapStartedAt: null,
+      });
     } else {
-      if (!sessionStartedAt) setSessionStartedAt(new Date());
+      const now = Date.now();
+      const startedAt = sessionStartedAt || new Date(now);
+      if (!sessionStartedAt) setSessionStartedAt(startedAt);
       setSessionEndedAt(null);
       setSaveStatus("");
       setIsStopwatchRunning(true);
-      const stopwatchStart = Date.now() - stopwatchTime;
-      const lapStart = Date.now() - lapTime;
+      const stopwatchStart = now - stopwatchTime;
+      const lapStart = now - lapTime;
+      stopwatchStartTimeRef.current = stopwatchStart;
       lapStartTimeRef.current = lapStart;
+      storeSession({
+        stopwatchTime,
+        lapTime,
+        isStopwatchRunning: true,
+        laps,
+        sessionStartedAt: startedAt.toISOString(),
+        sessionEndedAt: null,
+        stopwatchStartedAt: stopwatchStart,
+        lapStartedAt: lapStart,
+      });
       stopwatchIntervalRef.current = setInterval(() => {
         setStopwatchTime(Date.now() - stopwatchStart);
         setLapTime(Date.now() - lapStartTimeRef.current);
@@ -55,12 +156,27 @@ const Stopwatch = ({ variant = "default", bpm = 120 }) => {
   const handleLapOrReset = () => {
     if (isStopwatchRunning) {
       // Registra o lap atual usando lapTime como split
+      const now = Date.now();
+      const currentTotalTime = now - stopwatchStartTimeRef.current;
+      const currentLapTime = now - lapStartTimeRef.current;
       const lapNumber = laps.length + 1;
-      const newLap = { lapNumber, totalTime: stopwatchTime, split: lapTime };
-      setLaps((prevLaps) => [...prevLaps, newLap]);
+      const newLap = { lapNumber, totalTime: currentTotalTime, split: currentLapTime };
+      const nextLaps = [...laps, newLap];
+      setLaps(nextLaps);
+      setStopwatchTime(currentTotalTime);
       // Reinicia o contador do lap
-      lapStartTimeRef.current = Date.now();
+      lapStartTimeRef.current = now;
       setLapTime(0);
+      storeSession({
+        stopwatchTime: currentTotalTime,
+        lapTime: 0,
+        isStopwatchRunning: true,
+        laps: nextLaps,
+        sessionStartedAt: sessionStartedAt?.toISOString() || null,
+        sessionEndedAt: null,
+        stopwatchStartedAt: stopwatchStartTimeRef.current,
+        lapStartedAt: lapStartTimeRef.current,
+      });
     } else {
       // Reset total
       setStopwatchTime(0);
@@ -69,6 +185,9 @@ const Stopwatch = ({ variant = "default", bpm = 120 }) => {
       setSessionStartedAt(null);
       setSessionEndedAt(null);
       setSaveStatus("");
+      stopwatchStartTimeRef.current = null;
+      lapStartTimeRef.current = null;
+      clearStoredSession();
     }
   };
 
@@ -81,17 +200,36 @@ const Stopwatch = ({ variant = "default", bpm = 120 }) => {
     setSessionStartedAt(null);
     setSessionEndedAt(null);
     setSaveStatus("");
+    setIsSaveModalOpen(false);
+    setTrainingName("");
+    setLapNames([]);
+    stopwatchStartTimeRef.current = null;
+    lapStartTimeRef.current = null;
+    clearStoredSession();
   };
 
-  const saveTraining = async () => {
+  const openSaveModal = () => {
+    setTrainingName("");
+    setLapNames(laps.map((lap) => lap.name || `Lap ${lap.lapNumber}`));
+    setEventIcon("metronome");
+    setEventIconColor("#daa520");
+    setSaveStatus("");
+    setIsSaveModalOpen(true);
+  };
+
+  const saveTraining = async (event) => {
+    event?.preventDefault();
     if (!sessionStartedAt || !sessionEndedAt || stopwatchTime <= 0) return;
+
+    const normalizedTrainingName = trainingName.trim();
+    if (!normalizedTrainingName) return;
 
     setIsSaving(true);
     setSaveStatus("");
     try {
       await createCalendarEvent({
-        title: "Metronome practice",
-        description: `Practice completed at ${bpm} BPM with ${laps.length} lap${laps.length === 1 ? "" : "s"}.`,
+        title: normalizedTrainingName,
+        description: `${normalizedTrainingName} completed at ${bpm} BPM with ${laps.length} lap${laps.length === 1 ? "" : "s"}.`,
         startsAt: sessionStartedAt.toISOString(),
         endsAt: sessionEndedAt.toISOString(),
         eventType: "training",
@@ -99,8 +237,12 @@ const Stopwatch = ({ variant = "default", bpm = 120 }) => {
           bpm,
           durationMs: stopwatchTime,
           lapCount: laps.length,
+          trainingName: normalizedTrainingName,
+          icon: eventIcon,
+          iconColor: eventIconColor,
           laps: laps.map((lap) => ({
             lapNumber: lap.lapNumber,
+            name: lapNames[lap.lapNumber - 1]?.trim() || `Lap ${lap.lapNumber}`,
             splitMs: lap.split,
             totalTimeMs: lap.totalTime,
           })),
@@ -119,8 +261,17 @@ const Stopwatch = ({ variant = "default", bpm = 120 }) => {
   };
 
   useEffect(
-    () => () => {
-      clearInterval(stopwatchIntervalRef.current);
+    () => {
+      if (initialSession.isStopwatchRunning) {
+        stopwatchIntervalRef.current = setInterval(() => {
+          setStopwatchTime(Date.now() - stopwatchStartTimeRef.current);
+          setLapTime(Date.now() - lapStartTimeRef.current);
+        }, 10);
+      }
+
+      return () => {
+        clearInterval(stopwatchIntervalRef.current);
+      };
     },
     [],
   );
@@ -246,7 +397,7 @@ const Stopwatch = ({ variant = "default", bpm = 120 }) => {
             <button
               type="button"
               className="min-h-11 rounded-[13px] bg-[goldenrod] px-3 text-[10px] font-bold uppercase tracking-[0.1em] text-black shadow-[0_7px_16px_rgba(0,0,0,0.08)] disabled:cursor-not-allowed disabled:opacity-35"
-              onClick={saveTraining}
+              onClick={openSaveModal}
               disabled={
                 isSaving ||
                 isStopwatchRunning ||
@@ -278,6 +429,82 @@ const Stopwatch = ({ variant = "default", bpm = 120 }) => {
           ) : null}
         </div>
       </div>
+      {isSaveModalOpen ? (
+        <div
+          className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/55 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isSaving) setIsSaveModalOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="save-training-title"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-[#f7f6f2] p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[goldenrod]">Training details</p>
+                <h2 id="save-training-title" className="mt-1 text-2xl font-bold text-black">Name your training</h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close save training dialog"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-xl font-bold shadow-sm disabled:opacity-40"
+                onClick={() => setIsSaveModalOpen(false)}
+                disabled={isSaving}
+              >
+                ×
+              </button>
+            </div>
+            <form className="mt-6 space-y-4" onSubmit={saveTraining}>
+              <label className="block text-xs font-bold uppercase tracking-[0.12em] text-gray-600">
+                Training name
+                <input
+                  autoFocus
+                  required
+                  maxLength={120}
+                  value={trainingName}
+                  onChange={(event) => setTrainingName(event.target.value)}
+                  placeholder="e.g. Alternate picking practice"
+                  className="mt-2 min-h-12 w-full rounded-[13px] border border-black/10 bg-white px-4 text-sm font-semibold normal-case tracking-normal text-black outline-none focus:border-[goldenrod] focus:ring-2 focus:ring-[goldenrod]/20"
+                />
+              </label>
+              {laps.length ? (
+                <div className="space-y-3 border-t border-black/10 pt-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-gray-600">Lap names</p>
+                  {laps.map((lap, index) => (
+                    <label key={lap.lapNumber} className="block text-xs font-bold text-gray-500">
+                      Lap {lap.lapNumber} · {formatTime(lap.split)}
+                      <input
+                        required
+                        maxLength={120}
+                        value={lapNames[index] || ""}
+                        onChange={(event) => setLapNames((current) => current.map((name, itemIndex) => itemIndex === index ? event.target.value : name))}
+                        placeholder={`Name lap ${lap.lapNumber}`}
+                        className="mt-1.5 min-h-11 w-full rounded-[12px] border border-black/10 bg-white px-4 text-sm font-semibold text-black outline-none focus:border-[goldenrod] focus:ring-2 focus:ring-[goldenrod]/20"
+                      />
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+              <EventAppearancePicker
+                icon={eventIcon}
+                color={eventIconColor}
+                onIconChange={setEventIcon}
+                onColorChange={setEventIconColor}
+                disabled={isSaving}
+              />
+              {saveStatus ? <p className="text-sm font-bold text-red-600">{saveStatus}</p> : null}
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <button type="button" className="min-h-12 rounded-[13px] bg-white px-4 text-xs font-bold uppercase tracking-[0.1em] text-gray-700 shadow-sm" onClick={() => setIsSaveModalOpen(false)} disabled={isSaving}>Cancel</button>
+                <button type="submit" className="min-h-12 rounded-[13px] bg-[goldenrod] px-4 text-xs font-bold uppercase tracking-[0.1em] text-black shadow-sm disabled:opacity-40" disabled={isSaving || !trainingName.trim()}>{isSaving ? "Saving..." : "Save training"}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };

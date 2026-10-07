@@ -3434,6 +3434,10 @@ app.put("/api/v1/calendar/events/:id", authenticateJWT, async (req, res) => {
       : existingEvent.startsAt;
     const invitedUsersText =
       req.body?.invitedUsersText ?? existingEvent.invitedUsersText ?? "";
+    const metadata =
+      req.body?.metadata && typeof req.body.metadata === "object"
+        ? { ...(existingEvent.metadata || {}), ...req.body.metadata }
+        : existingEvent.metadata || {};
 
     if (!title || Number.isNaN(new Date(startsAt).getTime())) {
       return res.status(400).json({ message: "Dados do evento inválidos." });
@@ -3493,6 +3497,7 @@ app.put("/api/v1/calendar/events/:id", authenticateJWT, async (req, res) => {
             req.body?.allowGuestEdit !== undefined
               ? Boolean(req.body.allowGuestEdit)
               : Boolean(existingEvent.allowGuestEdit),
+          metadata,
           invitedUsersText,
           updatedAt: new Date(),
         },

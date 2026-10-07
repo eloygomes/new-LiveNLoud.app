@@ -18,6 +18,7 @@ import {
 } from "../../Tools/dateFormat";
 import { useCompactAppLayout } from "../../Tools/responsiveLayout";
 import TabletToolShell from "../../components/TabletToolShell";
+import { EventIcon, getEventAppearance } from "./EventAppearancePicker";
 
 const VIEW_OPTIONS = ["month", "week", "year"];
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -76,40 +77,16 @@ function toLowercaseEmail(email) {
     .toLowerCase();
 }
 
-function getColorFromEmail(email) {
-  const palette = [
-    "bg-[goldenrod]",
-    "bg-emerald-500",
-    "bg-sky-500",
-    "bg-rose-500",
-    "bg-violet-500",
-    "bg-amber-500",
-    "bg-cyan-500",
-  ];
-  const normalized = toLowercaseEmail(email);
-  const hash = [...normalized].reduce(
-    (accumulator, character) => accumulator + character.charCodeAt(0),
-    0,
-  );
-  return palette[hash % palette.length];
-}
-
-function getParticipantEmails(event) {
-  const emails = [
-    event?.ownerEmail,
-    ...(Array.isArray(event?.invitedUsers)
-      ? event.invitedUsers.map((user) => user.email)
-      : []),
-    ...(Array.isArray(event?.pendingInvitedUsers)
-      ? event.pendingInvitedUsers.map((user) => user.email)
-      : []),
-  ]
-    .map(toLowercaseEmail)
-    .filter(Boolean);
-
-  return emails.filter(
-    (email, index, array) =>
-      array.findIndex((candidate) => candidate === email) === index,
+function CalendarEventIcon({ event, size = 14, className = "", title }) {
+  const appearance = getEventAppearance(event);
+  return (
+    <EventIcon
+      icon={appearance.icon}
+      color={appearance.color}
+      size={size}
+      className={className}
+      title={title}
+    />
   );
 }
 
@@ -397,10 +374,23 @@ export default function Calendar() {
   };
 
   const saveEvent = async (payload) => {
+    let savedEvent;
     if (editingEvent?._id) {
-      await updateCalendarEvent(editingEvent._id, payload);
+      savedEvent = await updateCalendarEvent(editingEvent._id, payload);
     } else {
-      await createCalendarEvent(payload);
+      savedEvent = await createCalendarEvent(payload);
+    }
+
+    const requestedIcon = payload.metadata?.icon;
+    const requestedColor = payload.metadata?.iconColor;
+    if (
+      requestedIcon &&
+      (savedEvent?.metadata?.icon !== requestedIcon ||
+        savedEvent?.metadata?.iconColor !== requestedColor)
+    ) {
+      throw new Error(
+        "The server did not save the selected icon and color. Please try again after the API update is active.",
+      );
     }
 
     setModalOpen(false);
@@ -895,12 +885,14 @@ export default function Calendar() {
                                   eventClick.stopPropagation();
                                   setSelectedDay(day);
                                 }}
-                                className={`rounded-full ${
-                                  isTouchLayout ? "h-1.5 w-3" : "h-2.5 w-2.5"
-                                } ${getColorFromEmail(event.ownerEmail)}`}
+                                className={`flex items-center justify-center rounded-md bg-white/90 shadow-sm ${
+                                  isTouchLayout ? "h-4 w-4" : "h-6 w-6"
+                                }`}
                                 title={`${event.title} • ${formatReadableDate(event.startsAt)}`}
                                 aria-label={event.title}
-                              />
+                              >
+                                <CalendarEventIcon event={event} size={isTouchLayout ? 9 : 13} />
+                              </button>
                             ))}
                             {dayEvents.length > (isTouchLayout ? 3 : 4) ? (
                               <div className="text-[10px] font-bold uppercase">
@@ -970,7 +962,10 @@ export default function Calendar() {
                                     {formatTime(event.startsAt)}
                                   </div>
                                   <div className="font-bold mt-1">
-                                    {event.title}
+                                    <span className="flex items-center gap-2">
+                                      <CalendarEventIcon event={event} size={14} />
+                                      {event.title}
+                                    </span>
                                   </div>
                                   {event.description ? (
                                     <div className="text-xs mt-2 opacity-80 line-clamp-3">
@@ -1017,19 +1012,7 @@ export default function Calendar() {
                             {miniGrid.map((day) => {
                               const dayEvents =
                                 eventsByDay[formatDayKey(day)] || [];
-                              const participantColors = dayEvents
-                                .flatMap((event) =>
-                                  getParticipantEmails(event).map((email) =>
-                                    getColorFromEmail(email),
-                                  ),
-                                )
-                                .filter(
-                                  (color, index, array) =>
-                                    array.findIndex(
-                                      (candidate) => candidate === color,
-                                    ) === index,
-                                )
-                                .slice(0, 4);
+                              const visibleEvents = dayEvents.slice(0, 3);
                               return (
                                 <div
                                   key={day.toISOString()}
@@ -1041,12 +1024,13 @@ export default function Calendar() {
                                   } ${sameMonth(day, monthDate) ? "" : "opacity-30"}`}
                                 >
                                   <span>{day.getDate()}</span>
-                                  {participantColors.length ? (
+                                  {visibleEvents.length ? (
                                     <span className="mt-0.5 flex items-center justify-center gap-[2px]">
-                                      {participantColors.map((color) => (
-                                        <span
-                                          key={`${day.toISOString()}-${color}`}
-                                          className={`h-1 w-1 rounded-full ${color}`}
+                                      {visibleEvents.map((event) => (
+                                        <CalendarEventIcon
+                                          key={event._id}
+                                          event={event}
+                                          size={7}
                                         />
                                       ))}
                                     </span>
@@ -1125,11 +1109,14 @@ export default function Calendar() {
                           onPointerCancel={clearDayLongPress}
                         >
                           <div className="flex items-start justify-between gap-4">
-                            <div>
+                            <div className="flex min-w-0 items-start gap-3">
+                              <CalendarEventIcon event={event} size={18} className="mt-0.5" />
+                              <div>
                               <h3 className="font-bold">{event.title}</h3>
                               <p className="text-xs text-gray-500 mt-1">
                                 {formatReadableDate(event.startsAt)}
                               </p>
+                              </div>
                             </div>
                             <span className="text-[10px] uppercase font-bold text-[goldenrod]">
                               {event.ownerEmail === profile?.email
@@ -1154,12 +1141,15 @@ export default function Calendar() {
                               ) : null}
                               {event.eventType === "training" ? (
                                 <div className="mt-2 space-y-1 text-[11px] font-semibold text-gray-600">
+                                  <p className="font-bold text-black">
+                                    {event.metadata?.trainingName || event.title}
+                                  </p>
                                   <p>
                                     {event.metadata?.lapCount || 0} laps · {formatDurationMs(event.metadata?.durationMs)} total · {event.metadata?.bpm || "—"} BPM
                                   </p>
                                   {(event.metadata?.laps || []).map((lap) => (
                                     <p key={lap.lapNumber}>
-                                      Lap {lap.lapNumber}: {formatDurationMs(lap.splitMs)}
+                                      {lap.name || `Lap ${lap.lapNumber}`}: {formatDurationMs(lap.splitMs)}
                                     </p>
                                   ))}
                                 </div>
@@ -1201,15 +1191,16 @@ export default function Calendar() {
                         onDoubleClick={() => openEventEditor(event)}
                       >
                         <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="font-bold truncate">
-                              {event.title}
-                            </div>
+                          <div className="flex min-w-0 items-start gap-2.5">
+                            <CalendarEventIcon event={event} size={16} className="mt-0.5" />
+                            <div className="min-w-0">
+                              <div className="font-bold truncate">{event.title}</div>
                             <div className="mt-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[goldenrod]">
                               {getEventTypeLabel(event.eventType)}
                             </div>
                             <div className="text-[11px] text-gray-500 mt-1">
                               {formatCompactDate(event.startsAt)}
+                            </div>
                             </div>
                           </div>
                           <div className="max-w-[120px] text-[10px] font-bold break-all text-right text-gray-600 lowercase">

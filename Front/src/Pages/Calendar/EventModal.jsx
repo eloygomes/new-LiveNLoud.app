@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { searchUsers } from "../../Tools/Controllers";
+import EventAppearancePicker, {
+  getDefaultEventIcon,
+  getEventAppearance,
+} from "./EventAppearancePicker";
 
 function extractActiveEmailToken(text) {
   const pieces = String(text || "").split(/[\s,\n;]+/);
@@ -62,6 +66,8 @@ export default function EventModal({
   const [eventTime, setEventTime] = useState("");
   const [invitedUsersText, setInvitedUsersText] = useState("");
   const [allowGuestEdit, setAllowGuestEdit] = useState(false);
+  const [eventIcon, setEventIcon] = useState(getDefaultEventIcon("manual"));
+  const [eventIconColor, setEventIconColor] = useState("#0ea5e9");
   const [suggestions, setSuggestions] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -77,6 +83,9 @@ export default function EventModal({
     setEventTime(toTimeValue(initialDateTime));
     setInvitedUsersText(event?.invitedUsersText || "");
     setAllowGuestEdit(Boolean(event?.allowGuestEdit));
+    const appearance = getEventAppearance(event || { eventType: "manual" });
+    setEventIcon(appearance.icon);
+    setEventIconColor(appearance.color);
     setSuggestions([]);
     setSaving(false);
     setError("");
@@ -134,6 +143,12 @@ export default function EventModal({
         startsAt: new Date(startsAt).toISOString(),
         invitedUsersText,
         allowGuestEdit,
+        eventType: event?.eventType || "manual",
+        metadata: {
+          ...(event?.metadata || {}),
+          icon: eventIcon,
+          iconColor: eventIconColor,
+        },
       });
     } catch (saveError) {
       setError(
@@ -152,7 +167,7 @@ export default function EventModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-[28px] bg-gradient-to-br from-gray-100 to-gray-200 p-6 shadow-xl"
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[28px] bg-gradient-to-br from-gray-100 to-gray-200 p-4 shadow-xl sm:p-6"
         onClick={(eventClick) => eventClick.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -217,6 +232,14 @@ export default function EventModal({
             onChange={(eventValue) => setDescription(eventValue.target.value)}
             className="w-full min-h-[120px] rounded-2xl border border-gray-300 bg-white px-4 py-3 text-sm outline-none"
             placeholder="Describe the rehearsal, meeting, or session."
+            disabled={!canEdit}
+          />
+
+          <EventAppearancePicker
+            icon={eventIcon}
+            color={eventIconColor}
+            onIconChange={setEventIcon}
+            onColorChange={setEventIconColor}
             disabled={!canEdit}
           />
 
