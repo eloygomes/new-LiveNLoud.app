@@ -1,4 +1,0 @@
-python-socketio
-requests
-websocket-client
-numpy
