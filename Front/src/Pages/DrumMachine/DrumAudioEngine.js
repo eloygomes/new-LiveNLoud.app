@@ -13,12 +13,15 @@ export class DrumAudioEngine {
     this.machine = "tr808";
     this.stepCount = 16;
     this.resolution = "16n";
+    this.disposed = false;
+    this.playRequest = 0;
+    this.outputGain = 0.78;
   }
 
   async init() {
-    if (this.master) { await Tone.start(); return; }
     await Tone.start();
-    this.master = new Tone.Gain(0.78).toDestination();
+    if (this.master || this.disposed) return;
+    this.master = new Tone.Gain(this.outputGain).toDestination();
     this.machineDrive = new Tone.Distortion(0.08).connect(this.master);
     this.machineFilter = new Tone.Filter({ type: "lowpass", frequency: 15500, Q: 0.25 }).connect(this.machineDrive);
     this.compressor = new Tone.Compressor(-18, 3).connect(this.machineFilter);
@@ -58,7 +61,10 @@ export class DrumAudioEngine {
   setPatternReader(reader) { this.patternReader = reader; }
   setBpm(value) { Tone.getTransport().bpm.rampTo(value, 0.05); }
   setSwing(value) { const t = Tone.getTransport(); t.swingSubdivision = "16n"; t.swing = value; }
-  setVolume(value) { if (this.master) this.master.gain.rampTo(value, 0.03); }
+  setVolume(value) {
+    this.outputGain = value;
+    if (this.master) this.master.gain.rampTo(value, 0.03);
+  }
   setTiming(stepCount = 16, resolution = "16n") {
     const changed = this.stepCount !== stepCount || this.resolution !== resolution;
     this.stepCount = stepCount;
@@ -67,6 +73,7 @@ export class DrumAudioEngine {
       Tone.getTransport().clear(this.scheduleId);
       this.scheduleId = null;
       this.step = 0;
+      this.schedulePattern();
     }
   }
   setMachine(machine) { this.machine = MACHINE_SOUND_PROFILES[machine] ? machine : "tr808"; this.applyMachineProfile(); }
@@ -85,11 +92,13 @@ export class DrumAudioEngine {
   setVoiceParameters(value) { this.voiceParameters = value || {}; this.applyVoiceParameters(); }
   async setCustomSample(voice, url) {
     await this.init();
+    if (this.disposed) return;
     this.customPlayers[voice]?.dispose();
     const player = new Tone.Player({ url, fadeIn: 0.001, fadeOut: 0.04 }).connect(this.compressor);
-    await Tone.loaded();
-    this.customPlayers[voice] = player;
     this.nodes.push(player);
+    await Tone.loaded();
+    if (this.disposed) return;
+    this.customPlayers[voice] = player;
   }
 
   applyVoiceParameters() {
@@ -160,26 +169,46 @@ export class DrumAudioEngine {
     }
   }
 
-  async play() {
+  async prepare() {
+    const request = this.playRequest;
     await this.init();
-    const transport = Tone.getTransport();
-    if (this.scheduleId === null) {
-      this.scheduleId = transport.scheduleRepeat((time) => {
-        const scheduledStep = this.step;
-        const snapshot = this.patternReader?.(scheduledStep);
-        snapshot?.hits.forEach(({ voice, velocity, flam }) => this.trigger(voice, velocity, time, flam));
-        Tone.getDraw().schedule(() => this.onStep?.(scheduledStep, snapshot?.bar ?? 0, snapshot?.hits ?? []), time);
-        this.step = (this.step + 1) % (this.stepCount * 4);
-      }, this.resolution);
-    }
-    transport.start();
+    if (this.disposed || request !== this.playRequest) return;
+    if (this.scheduleId === null) this.schedulePattern();
   }
 
-  pause() { Tone.getTransport().pause(); }
-  stop() { Tone.getTransport().stop(); this.step = 0; this.onStep?.(0, 0); }
-  dispose() {
+  startTransport() { Tone.getTransport().start(); }
+
+  schedulePattern() {
     const transport = Tone.getTransport();
-    transport.stop();
+    this.scheduleId = transport.scheduleRepeat((time) => {
+      const scheduledStep = this.step;
+      const scheduledRequest = this.playRequest;
+      const snapshot = this.patternReader?.(scheduledStep);
+      snapshot?.hits.forEach(({ voice, velocity, flam }) => this.trigger(voice, velocity, time, flam));
+      Tone.getDraw().schedule(() => {
+        if (!this.disposed && this.playRequest === scheduledRequest) {
+          this.onStep?.(scheduledStep, snapshot?.bar ?? 0, snapshot?.hits ?? []);
+        }
+      }, time);
+      this.step = (this.step + 1) % (this.stepCount * 4);
+    }, this.resolution);
+  }
+
+  pause() {
+    this.playRequest += 1;
+    Tone.getTransport().pause();
+  }
+
+  stop() {
+    this.playRequest += 1;
+    Tone.getTransport().stop();
+    this.step = 0;
+    this.onStep?.(0, 0);
+  }
+
+  dispose() {
+    this.disposed = true;
+    const transport = Tone.getTransport();
     if (this.scheduleId !== null) transport.clear(this.scheduleId);
     this.nodes.forEach((node) => node.dispose());
     this.nodes = [];

@@ -37,6 +37,7 @@ function renderCalendar(initialEntry = "/calendar") {
 describe("Calendar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.setSystemTime(new Date(2026, 4, 18, 12));
     Object.defineProperty(window, "innerWidth", {
       value: 1200,
       configurable: true,
@@ -76,12 +77,15 @@ describe("Calendar", () => {
     respondToCalendarEvent.mockResolvedValue(undefined);
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("loads and displays the calendar with upcoming events", async () => {
     renderCalendar();
 
-    await waitFor(() => {
-      expect(fetchCalendarEvents).toHaveBeenCalledTimes(1);
-    });
+    expect(await screen.findByText("Band Rehearsal")).toBeInTheDocument();
+    expect(fetchCalendarEvents).toHaveBeenCalledTimes(1);
 
     expect(screen.getByTestId("tablet-tool-shell")).toBeInTheDocument();
     expect(
@@ -89,7 +93,6 @@ describe("Calendar", () => {
         name: "Give every rehearsal a clear place in the week.",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Band Rehearsal")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New event" })).toBeInTheDocument();
   });
 

@@ -494,7 +494,7 @@ build_and_deploy_front() {
   update_front_version "$next_version"
 
   echo "Running front tests..."
-  (cd "$front_dir" && npm test)
+  (cd "$front_dir" && npm test -- --maxWorkers=4)
 
   echo "Building front..."
   (cd "$front_dir" && npm run "$build_script")

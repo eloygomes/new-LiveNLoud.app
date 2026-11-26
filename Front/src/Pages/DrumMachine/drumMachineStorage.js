@@ -4,6 +4,7 @@ const DB_NAME = "sustenido-drum-machine";
 const STORE = "projects";
 const SAMPLE_STORE = "samples";
 export const LAST_PROJECT_ID = "last-project";
+const deckProjectId = (machine) => `studio-deck-${machine}`;
 
 const db = () => openDB(DB_NAME, 2, {
   upgrade(database) {
@@ -17,9 +18,30 @@ export async function saveProject(project) {
   await database.put(STORE, { ...project, id: LAST_PROJECT_ID, updatedAt: new Date().toISOString() });
 }
 
+export async function saveDeckProject(machine, project) {
+  const database = await db();
+  await database.put(STORE, {
+    ...project,
+    id: deckProjectId(machine),
+    machine,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
 export async function loadProject() {
   const database = await db();
   return database.get(STORE, LAST_PROJECT_ID);
+}
+
+export async function loadDeckProject(machine) {
+  const database = await db();
+  const deck = await database.get(STORE, deckProjectId(machine));
+  if (deck) return deck;
+
+  // Backwards compatibility with projects created before Studio mode.
+  const legacy = await database.get(STORE, LAST_PROJECT_ID);
+  const legacyMachine = ({ analog: "tr808", linn: "lm1", hybrid: "tr909" })[legacy?.machine] || legacy?.machine;
+  return legacy && legacyMachine === machine ? legacy : null;
 }
 
 export async function saveVoiceSample(voice, file) {

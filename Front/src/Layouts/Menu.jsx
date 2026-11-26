@@ -52,6 +52,7 @@ export default function RootLayouts() {
 
   const isDashboardRoute = location.pathname === "/";
   const isToolsRoute = location.pathname === "/tools";
+  const isDrumStudioRoute = location.pathname === "/drum-machine";
   const isToolDetailRoute = [
     "/chordlibrary",
     "/tuner",
@@ -92,6 +93,7 @@ export default function RootLayouts() {
     !hideMobileHeader;
   const shouldLockRouteScroll =
     isPresentationRoute ||
+    isDrumStudioRoute ||
     isDashboardRoute ||
     (isToolsRoute && isTouchDashboardLayout) ||
     (isToolDetailRoute && isPortraitTabletCompactLayout) ||
@@ -278,7 +280,7 @@ export default function RootLayouts() {
         {/* Mobile */}
         {isCompactLayout && !isToolDetailRoute && !hideMobileHeader ? (
           <nav
-            className={`fixed inset-x-0 top-0 z-[11900] border-b border-black/10 bg-[#f0f0f0] px-4 shadow-[0_5px_12px_rgba(0,0,0,0.08)] ${
+            className={`fixed inset-x-0 top-0 z-[11900] border-b border-black/10 bg-[#f0f0f0] px-4 ${isDrumStudioRoute ? "shadow-none" : "shadow-[0_5px_12px_rgba(0,0,0,0.08)]"} ${
               isUserProfileRoute ? "pb-2.5 pt-3" : "pb-3 pt-4"
             }`}
           >
@@ -331,7 +333,7 @@ export default function RootLayouts() {
 
         {/* Desktop */}
         {!isCompactLayout && (
-          <nav className="neuphormism-b fixed z-[11900] w-full">
+          <nav className={`fixed z-[11900] w-full ${isDrumStudioRoute ? "bg-[#f0f0f0]" : "neuphormism-b"}`}>
             <div className="w-full max-w-none  sm:px-5 lg:px-6 xl:px-10">
               <div className="relative flex h-16 items-center justify-between">
                 <div className="flex flex-1 items-center justify-center sm:items-stretch sm:justify-start">
@@ -426,7 +428,7 @@ export default function RootLayouts() {
           data-scroll-removed-mongo-user="true"
           className={`flex-1 ${
             shouldLockRouteScroll ? "overflow-y-hidden" : "overflow-y-auto"
-          } ${isDashboardRoute ? "tablet-mini-page-offset" : ""} ${isPresentationRoute ? "h-full" : ""} ${
+          } ${isDashboardRoute ? "tablet-mini-page-offset" : ""} ${isPresentationRoute ? "h-full" : ""} ${isDrumStudioRoute ? (isCompactLayout ? "drum-route-touch" : "drum-route-desktop") : ""} ${
             needsTouchTopOffset ? "pt-[5.25rem]" : "pt-0"
           } ${
             isCompactLayout && isDashboardRoute ? "bg-[#f0f0f0]" : ""
