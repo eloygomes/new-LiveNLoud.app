@@ -5,6 +5,6 @@ describe("SoftVersion", () => {
   it("renders the current version label", () => {
     render(<SoftVersion />);
 
-    expect(screen.getByText("0.77.2.7")).toBeInTheDocument();
+    expect(screen.getByText("0.77.2.8")).toBeInTheDocument();
   });
 });

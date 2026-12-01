@@ -76,13 +76,13 @@ async function ytFetch(url, { method = "GET", accessToken, body, attemptMax = 5 
   }
 }
 
-async function createPlaylist({ accessToken, title, privacyStatus = "public" }) {
+async function createPlaylist({ accessToken, title, description, privacyStatus = "public" }) {
   const url = "https://www.googleapis.com/youtube/v3/playlists?part=snippet,status";
   return ytFetch(url, {
     method: "POST",
     accessToken,
     body: {
-      snippet: { title },
+      snippet: { title, description },
       status: { privacyStatus },
     },
   });
@@ -134,6 +134,7 @@ async function addVideoToPlaylist({ accessToken, playlistId, videoId }) {
 async function exportPlaylist({
   accessToken,
   playlistName,
+  description,
   songs = [],
   privacyStatus = "public",
   delayMs = 350,
@@ -141,6 +142,7 @@ async function exportPlaylist({
   const created = await createPlaylist({
     accessToken,
     title: playlistName,
+    description,
     privacyStatus,
   });
 

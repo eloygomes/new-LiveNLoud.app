@@ -85,13 +85,13 @@ describe("DashList2Items", () => {
     render(
       <DashList2Items
         songs={songFixture()}
-        visibleColumns={["progression", "tags", "videos", "notes", "lastPlay"]}
+        visibleColumns={["bassProgression", "tags", "videos", "notes", "lastPlay"]}
       />,
     );
 
     expect(screen.getByText("Oceans")).toBeInTheDocument();
     expect(screen.getByText("Hillsong")).toBeInTheDocument();
-    expect(screen.getByText("80%")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Bass progression", value: { now: 72 } })).toBeInTheDocument();
     expect(screen.getByText("Worship")).toBeInTheDocument();
     expect(screen.getByText("11 / 05 / 2026")).toBeInTheDocument();
   });

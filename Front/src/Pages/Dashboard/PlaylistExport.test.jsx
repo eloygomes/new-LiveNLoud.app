@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import PlaylistExport from "./PlaylistExport";
-import { startSpotifyLogin } from "./spotifyAuth";
+import { startSpotifyLogin, startSpotifyPlaylistPopup } from "./spotifyAuth";
 import { startYouTubeLoginPopup } from "./youtubeAuth";
 
 vi.mock("./spotifyAuth", () => ({
   startSpotifyLogin: vi.fn(),
+  startSpotifyPlaylistPopup: vi.fn(),
 }));
 
 vi.mock("./youtubeAuth", () => ({
@@ -18,6 +19,39 @@ vi.mock("../../Tools/dateFormat", () => ({
 describe("PlaylistExport", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("previews a selected setlist and sends the whole setlist with inline details", async () => {
+    const songs = [
+      { song: "Everlong", artist: "Foo Fighters", setlist: ["Rehearsal"] },
+      { song: "Come Together", artist: "The Beatles", setlist: ["rehearsal"] },
+    ];
+    startSpotifyPlaylistPopup.mockResolvedValue({ added: 2, notFound: 0 });
+    render(<PlaylistExport workspace visibleSongs={[]} librarySongs={songs} setlists={["Rehearsal", "Acoustic"]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Rehearsal/ }));
+    expect(screen.getByText("Everlong")).toBeInTheDocument();
+    expect(screen.getByText("Come Together")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search songs" }), { target: { value: "Beatles" } });
+    expect(screen.queryByText("Everlong")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Friday practice" } });
+    fireEvent.change(screen.getByLabelText("Visibility"), { target: { value: "public" } });
+    fireEvent.click(screen.getByRole("button", { name: /Create on Spotify/ }));
+    await waitFor(() => expect(startSpotifyPlaylistPopup).toHaveBeenCalledWith({
+      name: "Rehearsal", songs, description: "Friday practice", visibility: "public",
+    }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Adicionadas: 2");
+  });
+
+  it("switches platform without replacing the tracks or the details form", async () => {
+    startYouTubeLoginPopup.mockResolvedValue({ added: 1, notFound: 0, playlistId: "example" });
+    render(<PlaylistExport workspace visibleSongs={[{ song: "Everlong", artist: "Foo Fighters" }]} />);
+    fireEvent.change(screen.getByLabelText("Playlist name"), { target: { value: "Friday" } });
+    fireEvent.click(screen.getByRole("button", { name: "YouTube" }));
+    expect(screen.getByRole("button", { name: "YouTube" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Everlong")).toBeInTheDocument();
+    expect(screen.getByLabelText("Playlist name")).toHaveValue("Friday");
+    fireEvent.click(screen.getByRole("button", { name: /Create on YouTube/ }));
+    expect(await screen.findByRole("link", { name: "Open playlist" })).toHaveAttribute("href", "https://www.youtube.com/playlist?list=example");
   });
 
   it("disables provider buttons when there are no visible songs", () => {

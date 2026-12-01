@@ -55,7 +55,6 @@ const instrumentLabels = [
 ];
 
 const columnOptions = [
-  { key: "progression", label: "Progression" },
   { key: "guitar01Progression", label: "Guitar 1 progression" },
   { key: "guitar02Progression", label: "Guitar 2 progression" },
   { key: "bassProgression", label: "Bass progression" },
@@ -77,7 +76,6 @@ const instrumentProgressionColumnOptions = columnOptions.filter(
   ({ key }) => key.endsWith("Progression") && key !== "progression",
 );
 const columnIcons = {
-  progression: FaChartLine,
   guitarPro: FaGuitar,
   tags: FaHashtag,
   videos: FaVideo,
@@ -109,7 +107,7 @@ const dashboardOptionSections = [
     id: "columns",
     title: "Column Data",
     eyebrow: "Design your view",
-    description: "Show, hide, and reorder song data",
+    description: "Show or hide song data",
     longDescription:
       "Decide which details deserve space in your song list. Keep the view concise for practice or reveal progression, notes, dates and instrument-specific data.",
     insight: "A clearer list makes the next action easier",
@@ -206,7 +204,7 @@ function OfflineContentCard({
             <FaDatabase className="h-4 w-4" />
           </span>
           <div>
-            <h1 className={`${compact ? "text-xs" : "text-sm"} font-bold uppercase`}>Offline Content</h1>
+            <h1 className={`${compact ? "text-xs" : "text-sm"} font-bold uppercase`}>Offline Settings</h1>
             <p className={`${compact ? "mt-0.5 leading-tight" : "mt-1"} text-[11px] font-semibold text-gray-500`}>
               Download songs and allow offline access on this device.
             </p>
@@ -319,12 +317,12 @@ function OfflineContentCard({
 function ColumnsData({
   visibleColumns = [],
   onToggleColumn = () => {},
-  onMoveColumn = () => {},
   canSelectAllColumns = false,
   maxSelectableColumns = columnOptions.length,
   isColumnLimitedLayout = false,
   isMobileLayout = false,
   showAllProgressionOptions = false,
+  desktop = false,
 }) {
   const [mobileColumnTab, setMobileColumnTab] = useState("items");
   const selectedConfigurableColumns = visibleColumns.filter((key) =>
@@ -336,47 +334,42 @@ function ColumnsData({
   const maxColumnsReached =
     !canSelectAllColumns &&
     selectedConfigurableColumns.length >= maxSelectableColumns;
-  const isGeneralProgressionEnabled = visibleColumns.includes("progression");
-
-  useEffect(() => {
-    if (isGeneralProgressionEnabled && mobileColumnTab !== "items") {
-      setMobileColumnTab("items");
-    }
-  }, [isGeneralProgressionEnabled, mobileColumnTab]);
-
-  const handleToggleColumn = (key) => {
-    if (
-      isMobileLayout &&
-      key === "progression" &&
-      !isGeneralProgressionEnabled
-    ) {
-      instrumentProgressionColumnOptions.forEach(({ key: instrumentKey }) => {
-        if (visibleColumns.includes(instrumentKey)) {
-          onToggleColumn(instrumentKey);
-        }
-      });
-    }
-
-    onToggleColumn(key);
-  };
-
   const renderColumnRow = ({ key, label }) => {
     const checked = visibleColumns.includes(key);
-    const isInstrumentProgression = key.endsWith("Progression");
-    const disabledByGeneralProgression =
-      showAllProgressionOptions &&
-      isInstrumentProgression &&
-      isGeneralProgressionEnabled;
-    const disabled =
-      disabledByGeneralProgression ||
-      (!checked && (allColumnsSelected || maxColumnsReached));
-    const visibleIndex = visibleColumns.indexOf(key);
+    const disabled = !checked && (allColumnsSelected || maxColumnsReached);
     const Icon = columnIcons[key] || FaListOl;
+    if (desktop) {
+      return (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={checked}
+          aria-label={label}
+          disabled={disabled}
+          onClick={() => onToggleColumn(key)}
+          className={`neuphormism-b-btn flex min-w-0 flex-col overflow-hidden !rounded-2xl border text-center transition-shadow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-800 disabled:opacity-50 ${checked ? "border-[goldenrod]/70" : "border-white/70"}`}
+        >
+          <span className={`flex min-h-11 w-full items-center justify-center px-1 pt-1 text-xs font-extrabold uppercase leading-tight ${checked ? "text-[#936600]" : "text-black"}`}>
+            {label.replace(/ progression$/, "")}
+          </span>
+          <span aria-hidden="true" className="flex min-h-16 w-full items-center justify-center pb-2 text-black">
+            {key === "guitarPro" ? (
+              <span className="grid size-10 place-items-center bg-black pb-1 text-lg font-black leading-none text-white [clip-path:path('M20_1C31_1_39_7_39_14C39_22_27_39_20_39C13_39_1_22_1_14C1_7_9_1_20_1Z')]">gp</span>
+            ) : (
+              <Icon className="size-9" />
+            )}
+          </span>
+          <span aria-hidden="true" className={`w-full border-t border-black/5 py-1.5 text-sm font-extrabold text-black ${checked ? "bg-[goldenrod] shadow-[inset_0_2px_5px_rgba(112,73,0,0.16)]" : "bg-[#dedede] shadow-[inset_0_2px_5px_rgba(0,0,0,0.08)]"}`}>
+            {checked ? "ON" : "OFF"}
+          </span>
+        </button>
+      );
+    }
 
     return (
       <div
         key={key}
-        className={`${isMobileLayout ? "min-h-12 border border-black/5 bg-white/75 shadow-[0_4px_12px_rgba(0,0,0,0.035)]" : "input-neumorfismo"} flex items-center justify-between rounded-xl px-3 py-2 ${
+        className={`${isMobileLayout ? "min-h-12 rounded-xl border border-black/5 bg-white/75 shadow-[0_4px_12px_rgba(0,0,0,0.035)]" : "input-neumorfismo rounded-xl"} flex items-center justify-between px-3 py-2 ${
           disabled ? "opacity-50" : ""
         }`}
       >
@@ -387,7 +380,7 @@ function ColumnsData({
         >
           <span className="flex min-w-0 items-center gap-2">
             <Icon className="h-3.5 w-3.5 shrink-0 text-gray-600" />
-            <span className="truncate text-[12px] font-bold uppercase text-gray-700">
+            <span className="truncate text-sm font-semibold uppercase text-gray-700">
               {label}
             </span>
           </span>
@@ -396,7 +389,7 @@ function ColumnsData({
             className="sr-only"
             checked={checked}
             disabled={disabled}
-            onChange={() => handleToggleColumn(key)}
+            onChange={() => onToggleColumn(key)}
           />
           <span
             className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full shadow-inner ${
@@ -410,35 +403,25 @@ function ColumnsData({
             />
           </span>
         </label>
-
-        {checked && !isMobileLayout ? (
-          <div className="ml-3 flex shrink-0 items-center gap-1">
-            <span className="flex h-7 min-w-7 items-center justify-center rounded-md bg-[goldenrod] px-2 text-[11px] font-bold text-black">
-              {visibleIndex + 1}
-            </span>
-            <button
-              type="button"
-              className={`neuphormism-b-btn flex items-center justify-center rounded-lg text-[10px] disabled:opacity-35 ${isMobileLayout ? "h-9 w-9" : "h-7 w-7"}`}
-              disabled={visibleIndex <= 0}
-              onClick={() => onMoveColumn(key, -1)}
-              aria-label={`Move ${label} earlier`}
-            >
-              <FaArrowUp />
-            </button>
-            <button
-              type="button"
-              className={`neuphormism-b-btn flex items-center justify-center rounded-lg text-[10px] disabled:opacity-35 ${isMobileLayout ? "h-9 w-9" : "h-7 w-7"}`}
-              disabled={visibleIndex === visibleColumns.length - 1}
-              onClick={() => onMoveColumn(key, 1)}
-              aria-label={`Move ${label} later`}
-            >
-              <FaArrowDown />
-            </button>
-          </div>
-        ) : null}
       </div>
     );
   };
+
+  if (desktop) {
+    return (
+      <section className="neuphormism-b min-w-0 p-4">
+        <h2 className="flex items-center gap-3 font-bold uppercase"><FaListOl /> Table Columns</h2>
+        <p className="mt-1 text-sm text-gray-600">Choose which columns appear in your song list.{!canSelectAllColumns && ` Limit: ${maxSelectableColumns}.`}</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-6">
+          {itemColumnOptions.map(renderColumnRow)}
+        </div>
+        <h3 className="mb-2 mt-4 text-sm font-bold">Instrument progression</h3>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-6">
+          {instrumentProgressionColumnOptions.map(renderColumnRow)}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -457,7 +440,7 @@ function ColumnsData({
           <p className="mt-1 text-[11px] font-semibold text-gray-500">
             {isMobileLayout
               ? "Choose which data appears in your song list."
-              : "Select columns and reorder their sequence number."}
+              : "Choose which columns appear in your song list."}
             {!canSelectAllColumns ? ` Limit: ${maxSelectableColumns}.` : ""}
           </p>
         </div>
@@ -476,13 +459,13 @@ function ColumnsData({
                 mobileColumnTab === "items"
                   ? "bg-[goldenrod] text-black shadow-[0_4px_12px_rgba(218,165,32,0.24)]"
                   : "text-gray-500"
-              } ${isGeneralProgressionEnabled ? "col-span-2" : ""}`}
+              }`}
               onClick={() => setMobileColumnTab("items")}
               aria-pressed={mobileColumnTab === "items"}
             >
               Items
             </button>
-            {!isGeneralProgressionEnabled ? (
+            {(
               <button
                 type="button"
                 className={`min-h-10 rounded-[11px] px-2 text-[11px] font-bold uppercase transition-colors ${
@@ -495,7 +478,7 @@ function ColumnsData({
               >
                 Instrument Progression
               </button>
-            ) : null}
+            )}
           </div>
         ) : null}
 
@@ -520,8 +503,7 @@ function ColumnsData({
             showAllProgressionOptions
               ? ""
               : isMobileLayout
-              ? !isGeneralProgressionEnabled &&
-                mobileColumnTab === "instruments"
+              ? mobileColumnTab === "instruments"
                 ? "block"
                 : "hidden"
               : ""
@@ -530,19 +512,6 @@ function ColumnsData({
           <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500">
             Instrument Progression
           </h2>
-          {showAllProgressionOptions ? (
-            <div
-              className={`mb-2 rounded-[12px] border px-3 py-2 text-[10px] font-semibold leading-4 ${
-                isGeneralProgressionEnabled
-                  ? "border-[goldenrod]/25 bg-[goldenrod]/10 text-gray-600"
-                  : "border-emerald-600/15 bg-emerald-50 text-emerald-800"
-              }`}
-            >
-              {isGeneralProgressionEnabled
-                ? "Desligue Progression para liberar as progressões por instrumento."
-                : "Progression está desligado. Escolha as progressões de instrumento que deseja exibir."}
-            </div>
-          ) : null}
           <div className="grid gap-2">
             {instrumentProgressionColumnOptions.map(renderColumnRow)}
           </div>
@@ -602,9 +571,9 @@ export default function DashboardOptions({
   selectedSetlists = [],
   setSelectedSetlists = () => {},
   visibleSongs = [],
+  librarySongs = visibleSongs,
   visibleColumns = [],
   onToggleColumn = () => {},
-  onMoveColumn = () => {},
   canSelectAllColumns = false,
   maxSelectableColumns,
   songNumberSortOrder = "asc",
@@ -618,6 +587,7 @@ export default function DashboardOptions({
   const [offlineLoading, setOfflineLoading] = useState(false);
   const [mobilePanel, setMobilePanel] = useState("home");
   const [tabletPanel, setTabletPanel] = useState("filters");
+  const [desktopPanel, setDesktopPanel] = useState("overview");
   const [mobileTransition, setMobileTransition] = useState("forward");
   const mobilePanelScrollRef = useRef(null);
   const tabletPanelScrollRef = useRef(null);
@@ -663,6 +633,7 @@ export default function DashboardOptions({
     if (!optStatus) {
       setMobilePanel("home");
       setTabletPanel("filters");
+      setDesktopPanel("overview");
     }
   }, [optStatus]);
 
@@ -766,11 +737,12 @@ export default function DashboardOptions({
   };
 
   // Excluir completamente a tag da lista disponível e das selecionadas
-  const handleDeleteSetlist = async (tag) => {
-    const updatedList = setlists.filter((item) => item !== tag);
+  const handleDeleteSetlists = async (tags) => {
+    const removed = new Set(tags);
+    const updatedList = setlists.filter((item) => !removed.has(item));
 
     setSetlists(updatedList);
-    setSelectedSetlists((prev) => prev.filter((item) => item !== tag));
+    setSelectedSetlists((prev) => prev.filter((item) => !removed.has(item)));
 
     try {
       await updateUserSetlists(updatedList);
@@ -781,6 +753,7 @@ export default function DashboardOptions({
       setSetlists(distinct);
     }
   };
+  const handleDeleteSetlist = (tag) => handleDeleteSetlists([tag]);
 
   const handleAddSetlist = async (tag) => {
     const trimmed = tag.trim();
@@ -814,6 +787,7 @@ export default function DashboardOptions({
   const closeFilter = () => {
     setMobilePanel("home");
     setTabletPanel("filters");
+    setDesktopPanel("overview");
     setOptStatus(false);
   };
 
@@ -892,8 +866,7 @@ export default function DashboardOptions({
   } ${
     isSmallScreen
       ? "inset-0 z-[12000] bg-black/45"
-      : // : `left-1/2 top-[80px] z-[9000] flex max-h-[calc(100vh-6rem)] w-[91%] -translate-x-1/2 flex-col ${
-        `left-1/2 top-[80px] z-[9000] flex  w-[91%] -translate-x-1/2 flex-col ${
+      : `inset-x-4 bottom-5 top-[80px] z-[9000] flex-col sm:inset-x-5 ${optStatus ? "flex" : ""} ${
           isMiniTabletOptions ? "dashboard-options-mini" : ""
         }`
   }`;
@@ -1137,7 +1110,6 @@ export default function DashboardOptions({
                   <ColumnsData
                     visibleColumns={visibleColumns}
                     onToggleColumn={onToggleColumn}
-                    onMoveColumn={onMoveColumn}
                     canSelectAllColumns={canSelectAllColumns}
                     maxSelectableColumns={maxSelectableColumns}
                     isColumnLimitedLayout={isColumnLimitedLayout}
@@ -1260,14 +1232,14 @@ export default function DashboardOptions({
         className={
           isSmallScreen
             ? "absolute inset-x-0 bottom-0 flex max-h-[84vh] flex-col overflow-hidden rounded-t-[18px] bg-[#f2f2f2] px-5 pb-3 pt-5 shadow-[0_-12px_32px_rgba(0,0,0,0.16)] sm:px-7"
-            : "flex  min-h-0 flex-col"
+            : "flex min-h-0 flex-1 flex-col"
         }
       >
         <div
           className={`${isSmallScreen ? "grid grid-cols-[44px_minmax(0,1fr)_44px]" : "flex flex-row justify-between"} ${
             isSmallScreen
               ? "mb-3 min-h-11 items-center"
-              : " rounded-t-lg px-5 py-2 text-center  text-white font-bold  bg-[#000000]/60 cursor-pointer"
+              : "shrink-0 rounded-t-lg bg-black/60 px-5 py-2 text-center font-bold text-white"
           }`}
         >
           <div className={`flex min-w-0 items-center gap-2 ${isSmallScreen ? "contents" : ""}`}>
@@ -1330,7 +1302,7 @@ export default function DashboardOptions({
         >
           <div
             className={
-              isSmallScreen ? "flex flex-col gap-3" : "flex flex-col gap-3"
+              isSmallScreen ? "flex flex-col gap-3" : "flex min-h-full flex-col gap-3"
             }
           >
             {isSmallScreen ? (
@@ -1438,7 +1410,6 @@ export default function DashboardOptions({
                   <ColumnsData
                     visibleColumns={visibleColumns}
                     onToggleColumn={onToggleColumn}
-                    onMoveColumn={onMoveColumn}
                     canSelectAllColumns={canSelectAllColumns}
                     maxSelectableColumns={maxSelectableColumns}
                     isColumnLimitedLayout={isColumnLimitedLayout}
@@ -1493,58 +1464,89 @@ export default function DashboardOptions({
               </>
             ) : (
               <>
-                <div className="grid w-full grid-cols-[minmax(0,0.8fr)_minmax(0,0.2fr)] items-stretch gap-3">
-                  <div className="h-full [&>section]:h-full">
-                    <Insights dashboardMetrics={dashboardMetrics} />
-                  </div>
-                  <div className="h-full [&>section]:h-full">
-                    <OfflineContentCard
-                      offlineInfo={offlineInfo}
-                      offlineLoading={offlineLoading}
-                      onToggle={handleOfflineToggle}
-                      onSyncOffline={onSyncOffline}
-                    />
+                <nav className="grid grid-cols-4 gap-2" aria-label="Options sections">
+                  {[
+                    ["overview", "Overview", FaChartLine],
+                    ["offline", "Offline Content", FaDownload],
+                    ["playlists", "Playlists", FaListOl],
+                    ["export", "Export", FaDownload],
+                  ].map(([id, label, Icon]) => {
+                    const active = desktopPanel === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`flex min-h-12 items-center justify-center gap-3 rounded-[10px] border px-4 text-sm font-bold shadow-[0_5px_14px_rgba(0,0,0,0.10)] transition-colors focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[goldenrod] ${active ? "border-[goldenrod] bg-[goldenrod] text-white" : "border-white/80 bg-[#f4f4f4] text-black hover:border-[goldenrod]/60"}`}
+                        onClick={() => setDesktopPanel(id)}
+                        aria-current={active ? "page" : undefined}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {label}
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                <div className={desktopPanel === "overview" ? "grid flex-1 grid-rows-[auto_1fr] gap-3" : "hidden"} aria-hidden={desktopPanel !== "overview"}>
+                  <Insights dashboardMetrics={dashboardMetrics} />
+                  <div className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)]">
+                    <div className="h-full [&>section]:h-full">
+                      <Tags
+                        desktop
+                        setlists={setlists}
+                        selectedSetlists={selectedSetlists}
+                        setSelectedSetlists={setSelectedSetlists}
+                        visibleSongsCount={visibleSongs.length}
+                        librarySongs={librarySongs}
+                        toggleTag={toggleTag}
+                        handleDeleteSetlists={handleDeleteSetlists}
+                        handleAddSetlist={handleAddSetlist}
+                      />
+                    </div>
+                    <div className="h-full [&>section]:h-full">
+                      <ColumnsData visibleColumns={visibleColumns} onToggleColumn={onToggleColumn} canSelectAllColumns={canSelectAllColumns} maxSelectableColumns={maxSelectableColumns} desktop />
+                    </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-[minmax(0,1.12fr)_minmax(22rem,0.88fr)] items-stretch gap-3">
-                  <div className="h-full [&>section]:h-full">
-                    <Tags
-                      setlists={setlists}
-                      selectedSetlists={selectedSetlists}
-                      visibleSongsCount={visibleSongs.length}
-                      toggleTag={toggleTag}
-                      handleDeleteSetlist={handleDeleteSetlist}
-                      handleAddSetlist={handleAddSetlist}
-                      RiDeleteBin6Line={RiDeleteBin6Line}
-                    />
-                  </div>
-
-                  <div className="h-full [&>section]:h-full">
-                    <ColumnsData
-                      visibleColumns={visibleColumns}
-                      onToggleColumn={onToggleColumn}
-                      onMoveColumn={onMoveColumn}
-                      canSelectAllColumns={canSelectAllColumns}
-                      maxSelectableColumns={maxSelectableColumns}
-                      isColumnLimitedLayout={isColumnLimitedLayout}
-                    />
-                  </div>
+                <div className={desktopPanel === "offline" ? "grid flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,25%)]" : "hidden"} aria-hidden={desktopPanel !== "offline"}>
+                  <section className="neuphormism-b p-5">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-start gap-4">
+                        <FaDownload className="mt-1 h-8 w-8" />
+                        <div><h2 className="text-lg font-bold uppercase">Offline Library</h2><p className="mt-1 text-sm font-semibold text-gray-500">Manage songs saved for offline use on this device.</p></div>
+                      </div>
+                      <button type="button" onClick={onSyncOffline} className="neuphormism-b-btn-gold rounded-lg px-5 py-3 text-xs font-bold uppercase">Sync now</button>
+                    </div>
+                    <div className="mt-5 grid grid-cols-3 gap-3">
+                      {[
+                        ["Saved songs", offlineInfo.offlineEnabledCount || 0, FaMusic],
+                        ["Updates available", offlineInfo.pendingChanges || 0, FaWifi],
+                        ["Storage used", `${Math.max(Number(offlineInfo.offlineEnabledCount || 0) * 1.8, 0).toFixed(1)} MB`, FaDatabase],
+                      ].map(([label, value, Icon]) => (
+                        <div key={label} className="input-neumorfismo flex items-center gap-4 rounded-xl p-4"><Icon className="h-6 w-6" /><div><div className="text-[11px] font-bold uppercase text-gray-500">{label}</div><div className="mt-1 text-2xl font-bold">{value}</div></div></div>
+                      ))}
+                    </div>
+                    <div className="mt-5 rounded-xl border border-black/5 bg-white/55 p-5">
+                      <h3 className="text-sm font-bold uppercase">Saved songs</h3>
+                      <p className="mt-1 text-xs font-semibold text-gray-500">Your visible library is prepared for offline rehearsal and will update when you sync.</p>
+                      <div className="mt-5 flex min-h-40 items-center justify-center rounded-xl border border-dashed border-black/15 bg-white/45 text-center text-sm font-semibold text-gray-500">{offlineInfo.offlineEnabledCount ? `${offlineInfo.offlineEnabledCount} songs available offline` : "Enable Offline Content to download your songs"}</div>
+                    </div>
+                  </section>
+                  <OfflineContentCard offlineInfo={offlineInfo} offlineLoading={offlineLoading} onToggle={handleOfflineToggle} onSyncOffline={onSyncOffline} />
                 </div>
 
-                <div className="grid grid-cols-[minmax(0,1.12fr)_minmax(22rem,0.88fr)] items-stretch gap-3">
-                  <div className="h-full [&>section]:h-full">
-                    <SetlistExport
-                      handleExportText={handleExportText}
-                      visibleSongs={visibleSongs}
-                      FiFileText={FiFileText}
-                      handleExportJson={handleExportJson}
-                      VscJson={VscJson}
-                    />
-                  </div>
+                <div className={desktopPanel === "playlists" ? "grid flex-1" : "hidden"} aria-hidden={desktopPanel !== "playlists"}>
+                  <PlaylistExport workspace visibleSongs={visibleSongs} librarySongs={librarySongs} setlists={setlists} />
+                </div>
 
-                  <div className="h-full [&>section]:h-full">
-                    <PlaylistExport visibleSongs={visibleSongs} />
+                <div className={desktopPanel === "export" ? "grid flex-1" : "hidden"} aria-hidden={desktopPanel !== "export"}>
+                  <div className="grid grid-cols-[minmax(14rem,36%)_minmax(0,1fr)] gap-3">
+                    <SetlistExport handleExportText={handleExportText} visibleSongs={visibleSongs} FiFileText={FiFileText} handleExportJson={handleExportJson} VscJson={VscJson} />
+                    <section className="neuphormism-b p-5">
+                      <div className="flex items-start gap-3"><FiFileText className="h-7 w-7" /><div><h2 className="text-lg font-bold">File preview</h2><p className="text-sm font-semibold text-gray-500">Preview of the visible songs included in your export.</p></div></div>
+                      <pre className="mt-5 max-h-[28rem] overflow-auto rounded-xl border border-black/10 bg-white/60 p-5 text-sm leading-6 text-gray-800">{visibleSongs.slice(0, 12).map((song, index) => `${String(index + 1).padStart(2, "0")} ${song.song || "Untitled"}\n   Artist: ${song.artist || "Unknown artist"}`).join("\n\n") || "No visible songs to export."}</pre>
+                    </section>
                   </div>
                 </div>
               </>
@@ -1554,7 +1556,7 @@ export default function DashboardOptions({
 
         {isSmallScreen ? null : (
           <div
-            className="text-center text-[10px] text-white font-bold rounded-b-md bg-[#000000]/60 cursor-pointer"
+            className="shrink-0 cursor-pointer rounded-b-md bg-black/60 text-center text-[10px] font-bold text-white"
             onClick={closeFilter}
           >
             {optStatus ? "HIDE OPTIONS" : "SHOW OPTIONS"}

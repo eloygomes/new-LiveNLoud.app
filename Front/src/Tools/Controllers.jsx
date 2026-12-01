@@ -1063,6 +1063,7 @@ export async function exportYouTubePlaylist({
   playlistName,
   songs,
   privacyStatus = "public",
+  description,
   token,
 }) {
   const { data } = await fetchApi.post(
@@ -1071,6 +1072,7 @@ export async function exportYouTubePlaylist({
       playlistName,
       songs,
       privacyStatus,
+      description,
     },
     token ? { headers: { Authorization: `Bearer ${token}` } } : {},
   );

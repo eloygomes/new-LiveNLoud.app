@@ -34,7 +34,6 @@ const ActionSheetTemplate = forwardRef<ActionSheetRef, Props>(
             song={selected.song ?? ""}
             artist={selected.artist ?? ""}
             instruments={selected.instruments}
-            progressBar={selected.progressBar ?? 0}
             songCifra={selected.songCifra ?? ""}
             offlineEnabled={selected.offlineEnabled ?? false}
             onSongUpdated={onSongUpdated}

@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useRef, useState } from "react";
-import { FaChartLine, FaPen } from "react-icons/fa";
+import ProgressRing from "../../components/ProgressRing";
+import { FaPen } from "react-icons/fa";
 import { IoClose } from "react-icons/io5";
 
 export default function DashboardSongActionSheet({
@@ -121,22 +122,6 @@ export default function DashboardSongActionSheet({
           </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-3 rounded-[16px] border border-black/5 bg-white/70 p-3 shadow-[0_6px_16px_rgba(0,0,0,0.05)]">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[goldenrod]/15 text-black">
-            <FaChartLine className="h-4 w-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[goldenrod] min-[768px]:text-[12px]">
-              Song progression
-            </div>
-            <div className="mt-1 text-[11px] font-semibold text-gray-500 min-[768px]:text-[13px]">
-              Overall rehearsal readiness
-            </div>
-          </div>
-          <div className="rounded-full bg-black px-3 py-1.5 text-[12px] font-bold text-white min-[768px]:px-4 min-[768px]:py-2 min-[768px]:text-[14px]">
-            {selectedSong.progressBar || 0}%
-          </div>
-        </div>
 
         <div className="mt-5 flex items-end justify-between gap-3 px-1">
           <div>
@@ -163,7 +148,7 @@ export default function DashboardSongActionSheet({
                 }
                 className={`flex min-h-14 items-center gap-2.5 rounded-[14px] border px-3 py-2.5 text-left min-[768px]:min-h-20 min-[768px]:flex-col min-[768px]:justify-center min-[768px]:gap-2 min-[768px]:px-2 min-[768px]:py-3 min-[768px]:text-center min-[768px]:[&>span]:scale-125 ${
                   isEnabled
-                    ? "border-[goldenrod] bg-[goldenrod] text-black shadow-[0_6px_16px_rgba(217,173,38,0.22)]"
+                    ? "border-[goldenrod] bg-amber-50 text-black shadow-[0_6px_16px_rgba(217,173,38,0.22)]"
                     : "border-black/5 bg-white/55 text-[#a4a4a4]"
                 }`}
               >
@@ -176,6 +161,7 @@ export default function DashboardSongActionSheet({
                     {isEnabled ? "Available" : "Unavailable"}
                   </div>
                 </div>
+                <ProgressRing value={selectedSong[instrument.key]?.progress} label={`${instrument.modalLabel} progression`} />
               </button>
             );
           })}

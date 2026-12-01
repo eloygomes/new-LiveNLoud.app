@@ -6,7 +6,7 @@ function renderSheet(customProps = {}) {
     selectedSong: {
       song: "Oceans",
       artist: "Hillsong",
-      progressBar: 75,
+      guitar: { progress: "75" },
       instruments: { guitar: true, bass: false },
     },
     instrumentLabels: [
@@ -37,7 +37,7 @@ describe("DashboardSongActionSheet", () => {
 
     expect(screen.getByText("Oceans")).toBeInTheDocument();
     expect(screen.getByText("Hillsong")).toBeInTheDocument();
-    expect(screen.getByText("75%")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Guitar progression", value: { now: 75 } })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Online access only");
   });
 

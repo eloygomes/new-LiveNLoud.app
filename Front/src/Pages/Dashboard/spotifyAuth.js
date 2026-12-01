@@ -31,7 +31,7 @@ function randomString(length = 64) {
   return Array.from(values, (v) => possible[v % possible.length]).join("");
 }
 
-export async function startSpotifyLogin() {
+export async function startSpotifyLogin(target = window) {
   const clientId = import.meta.env.VITE_SPOTIFY_CLIENT_ID;
 
   if (!clientId) throw new Error("VITE_SPOTIFY_CLIENT_ID não definido.");
@@ -46,17 +46,17 @@ export async function startSpotifyLogin() {
 
   // PKCE
   const verifier = randomString(64);
-  sessionStorage.setItem(CODE_VERIFIER_KEY, verifier);
+  target.sessionStorage.setItem(CODE_VERIFIER_KEY, verifier);
 
   // State (protege contra callback inesperado e ajuda a detectar fluxos quebrados)
   const state = randomString(16);
-  sessionStorage.setItem(STATE_KEY, state);
+  target.sessionStorage.setItem(STATE_KEY, state);
 
   // Guarda a origem para detectar quando o usuário iniciou o fluxo em um host e voltou em outro
-  sessionStorage.setItem(ORIGIN_KEY, window.location.origin);
+  target.sessionStorage.setItem(ORIGIN_KEY, window.location.origin);
 
   // Guarda o redirectUri usado no /authorize para garantir que o /token use o MESMO
-  sessionStorage.setItem(REDIRECT_URI_KEY, redirectUri);
+  target.sessionStorage.setItem(REDIRECT_URI_KEY, redirectUri);
 
   const challenge = base64UrlEncode(await sha256(verifier));
 
@@ -75,7 +75,39 @@ export async function startSpotifyLogin() {
   authUrl.searchParams.set("code_challenge", challenge);
   authUrl.searchParams.set("state", state);
 
-  window.location.assign(authUrl.toString());
+  target.location.assign(authUrl.toString());
+}
+
+export async function startSpotifyPlaylistPopup({ name, songs, description, visibility }) {
+  const popup = window.open("", "_blank", "popup,width=560,height=720");
+  if (!popup) throw new Error("Permita pop-ups para conectar com o Spotify.");
+
+  try {
+    popup.document.title = "Spotify";
+    popup.sessionStorage.setItem("spotify_playlist_name", name);
+    popup.sessionStorage.setItem("spotify_playlist_songs", JSON.stringify(songs));
+    popup.sessionStorage.setItem("spotify_playlist_options", JSON.stringify({ description, visibility }));
+    return await new Promise((resolve, reject) => {
+      const finish = (error, result) => {
+        window.removeEventListener("message", receive);
+        window.clearInterval(closed);
+        popup.close();
+        if (error) reject(error);
+        else resolve(result);
+      };
+      const receive = (event) => {
+        if (event.origin !== window.location.origin || event.source !== popup || event.data?.type !== "SPOTIFY_PLAYLIST_RESULT") return;
+        finish(event.data.error ? new Error(event.data.error) : null, event.data);
+      };
+      const closed = window.setInterval(() => {
+        if (popup.closed) finish(new Error("A janela do Spotify foi fechada."));
+      }, 500);
+      window.addEventListener("message", receive);
+      startSpotifyLogin(popup).catch(finish);
+    });
+  } finally {
+    popup.close();
+  }
 }
 
 export async function exchangeCodeForToken(code, returnedState) {

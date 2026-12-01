@@ -1,6 +1,6 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useMemo, useState } from "react";
-import { FiSend } from "react-icons/fi";
+import { FiList, FiSearch, FiSend } from "react-icons/fi";
 import { FaFilter, FaPlus, FaShareAlt } from "react-icons/fa";
 import {
   fetchCurrentUserProfile,
@@ -14,10 +14,14 @@ export default function Tags({
   importedSetlists = [],
   toggleTag,
   handleDeleteSetlist,
+  handleDeleteSetlists,
   handleAddSetlist,
   RiDeleteBin6Line,
   isTouchLayout = false,
   isPhoneLayout = false,
+  desktop = false,
+  librarySongs = [],
+  setSelectedSetlists,
 }) {
   const [activeTab, setActiveTab] = useState("tags");
   const [isEditing, setIsEditing] = useState(false);
@@ -28,6 +32,32 @@ export default function Tags({
   const [shareStatus, setShareStatus] = useState("");
   const [shareError, setShareError] = useState("");
   const [sharing, setSharing] = useState(false);
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState({ key: "name", direction: 1 });
+
+  const songCounts = useMemo(() => {
+    const counts = new Map();
+    for (const song of librarySongs) {
+      for (const name of new Set((song.setlist || []).map((tag) => tag.trim().toLowerCase()))) {
+        counts.set(name, (counts.get(name) || 0) + 1);
+      }
+    }
+    return counts;
+  }, [librarySongs]);
+
+  const countSongs = (tag) => songCounts.get(tag.trim().toLowerCase()) || 0;
+  const filteredSetlists = desktop ? setlists
+    .filter((tag) => tag.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => {
+      const difference = sort.key === "songs" ? countSongs(a) - countSongs(b) : 0;
+      return sort.direction * (difference || a.localeCompare(b));
+    }) : [];
+  const allFilteredSelected = filteredSetlists.length > 0 &&
+    filteredSetlists.every((tag) => selectedSetlists.includes(tag));
+  const changeSort = (key) => setSort((previous) => ({
+    key,
+    direction: previous.key === key ? -previous.direction : key === "songs" ? -1 : 1,
+  }));
 
   const exportableSetlists = useMemo(() => {
     const source = selectedSetlists.length ? selectedSetlists : setlists;
@@ -151,11 +181,15 @@ export default function Tags({
       return;
     }
 
-    for (const tag of pendingRemovals) {
-      try {
-        await Promise.resolve(handleDeleteSetlist(tag));
-      } catch (error) {
-        console.error("Erro ao remover setlist:", tag, error);
+    if (handleDeleteSetlists) {
+      await handleDeleteSetlists(pendingRemovals);
+    } else {
+      for (const tag of pendingRemovals) {
+        try {
+          await Promise.resolve(handleDeleteSetlist(tag));
+        } catch (error) {
+          console.error("Erro ao remover setlist:", tag, error);
+        }
       }
     }
 
@@ -174,7 +208,27 @@ export default function Tags({
             : "neuphormism-b p-4"
         }
       >
-        <div
+        {desktop ? (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-3 font-bold uppercase"><FiList /> Setlist Filters</h2>
+              <p className="mt-1 text-sm text-gray-600">Search and select setlists to filter the song library.</p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-sm font-bold">
+              {[
+                ["new", "New setlist", FaPlus],
+                ["export", "Share", FaShareAlt],
+              ].map(([tab, label, Icon]) => (
+                <button key={tab} type="button" aria-pressed={activeTab === tab}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2 ${activeTab === tab ? "neuphormism-b-btn-gold" : "neuphormism-b-btn"}`}
+                  onClick={() => setActiveTab(activeTab === tab ? "tags" : tab)}>
+                  <Icon /> {label}
+                </button>
+              ))}
+              {activeTab !== "tags" && <button type="button" onClick={() => setActiveTab("tags")} className="neuphormism-b-btn rounded-lg px-3 py-2">Back to filters</button>}
+            </div>
+          </div>
+        ) : <div
           className={
             isTouchLayout
               ? "flex flex-col gap-3"
@@ -281,6 +335,7 @@ export default function Tags({
           </div>
         </div>
 
+        }
         {activeTab === "new" ? (
           <div className="mt-3">
             <div>
@@ -320,7 +375,64 @@ export default function Tags({
           </div>
         ) : null}
 
-        {activeTab === "tags" ? (
+        {activeTab === "tags" && desktop ? (
+          <div className="mt-4 space-y-3">
+            <label className="flex items-center gap-3 rounded-lg border border-amber-600 bg-white/60 px-3 focus-within:ring-2 focus-within:ring-amber-500">
+              <FiSearch aria-hidden="true" />
+              <input className="w-full bg-transparent py-2 text-sm outline-none" type="search" aria-label="Search setlists"
+                placeholder="Search setlists..." value={search} onChange={(event) => setSearch(event.target.value)} />
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold uppercase">Selected setlists ({selectedSetlists.length})</span>
+              {selectedSetlists.map((tag) => (
+                <button type="button" key={tag} aria-label={`Remove ${tag} filter`} onClick={() => toggleTag(tag)}
+                  className="rounded-md border border-black/10 bg-white/70 px-2 py-1 text-xs font-semibold">{tag} ×</button>
+              ))}
+              {selectedSetlists.length > 0 && <button type="button" className="text-sm font-bold text-amber-800 underline" onClick={() => setSelectedSetlists([])}>Clear</button>}
+            </div>
+            <div className="max-h-[26rem] overflow-auto rounded-lg border border-black/10">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-[#e9e9e9] text-xs uppercase">
+                  <tr>
+                    <th className="w-10 p-2 text-center">
+                      <input type="checkbox" aria-label="Select all matching setlists" className="accent-amber-600"
+                        checked={allFilteredSelected} disabled={isEditing || !filteredSetlists.length}
+                        onChange={() => setSelectedSetlists((previous) => allFilteredSelected
+                          ? previous.filter((tag) => !filteredSetlists.includes(tag))
+                          : [...new Set([...previous, ...filteredSetlists])])} />
+                    </th>
+                    {[[ "name", "Setlist" ], [ "songs", "Songs" ]].map(([key, label]) => (
+                      <th key={key} scope="col" className="p-2" aria-sort={sort.key === key ? (sort.direction === 1 ? "ascending" : "descending") : "none"}>
+                        <button type="button" onClick={() => changeSort(key)}>{label} {sort.key === key ? (sort.direction === 1 ? "↑" : "↓") : "↕"}</button>
+                      </th>
+                    ))}
+                    {isEditing && <th scope="col" className="p-2">Remove</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSetlists.map((tag) => (
+                    <tr key={tag} className="odd:bg-white/50 even:bg-black/[0.035]">
+                      <td className="p-2 text-center"><input type="checkbox" aria-label={tag} className="accent-amber-600"
+                        checked={selectedSetlists.includes(tag)} disabled={isEditing} onChange={() => toggleTag(tag)} /></td>
+                      <th scope="row" className="break-all p-2 font-semibold">{tag}</th>
+                      <td className="p-2 tabular-nums">{countSongs(tag)}</td>
+                      {isEditing && <td className="p-2"><input type="checkbox" aria-label={`Mark ${tag} for removal`}
+                        checked={pendingRemovals.includes(tag)} onChange={() => togglePendingRemoval(tag)} /></td>}
+                    </tr>
+                  ))}
+                  {!filteredSetlists.length && <tr><td colSpan={isEditing ? 4 : 3} className="p-4 text-gray-600">No setlists found.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+              <span>{visibleSongsCount} visible songs</span>
+              {isEditing ? <div className="flex gap-3">
+                <button type="button" onClick={cancelEditing}>Cancel</button>
+                <button type="button" disabled={!pendingRemovals.length} onClick={handleSaveChanges} className="text-amber-800 disabled:opacity-50">Save</button>
+              </div> : <button type="button" onClick={startEditing} className="neuphormism-b-btn rounded-lg px-3 py-1">Edit</button>}
+            </div>
+          </div>
+        ) : activeTab === "tags" ? (
           <div className={isPhoneLayout ? "mt-2" : "mt-4"}>
             <div className={`flex items-center justify-between ${isPhoneLayout ? "gap-2" : "flex-wrap gap-3"}`}>
               <div>

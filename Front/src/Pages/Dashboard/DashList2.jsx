@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import DashList2Items from "./DashList2Items";
+import { dashboardInstruments } from "./dashboardInstruments";
 import DashboardOptions from "./DashboardOptions";
 import SnackBar from "../../Tools/SnackBar";
 import {
@@ -15,36 +16,22 @@ import {
 } from "../../Tools/storageSafe";
 import { useCompactAppLayout } from "../../Tools/responsiveLayout";
 
-const DEFAULT_VISIBLE_COLUMNS = ["progression", "guitarPro", "notes", "instruments"];
 const SONG_NUMBER_SORT_ORDER_KEY = "dashboardSongNumberSortOrder";
-const TABLET_COLUMNS_LIMIT = 3;
+const TABLET_COLUMNS_LIMIT = 9;
 const FIXED_TRAILING_COLUMNS = ["instruments"];
-const INSTRUMENT_PROGRESSION_COLUMN_KEYS = [
-  "guitar01Progression",
-  "guitar02Progression",
-  "bassProgression",
-  "keysProgression",
-  "drumsProgression",
-  "voiceProgression",
-];
-const INSTRUMENT_PROGRESSION_COLUMNS = [
-  {
-    key: "guitar01Progression",
-    label: "G1 PROGRESSION",
-    sortable: "guitar01Progression",
-  },
-  {
-    key: "guitar02Progression",
-    label: "G2 PROGRESSION",
-    sortable: "guitar02Progression",
-  },
-  { key: "bassProgression", label: "BASS PROGRESSION", sortable: "bassProgression" },
-  { key: "keysProgression", label: "KEYS PROGRESSION", sortable: "keysProgression" },
-  { key: "drumsProgression", label: "DRUMS PROGRESSION", sortable: "drumsProgression" },
-  { key: "voiceProgression", label: "VOICE PROGRESSION", sortable: "voiceProgression" },
-];
+const INSTRUMENT_PROGRESSION_COLUMNS = dashboardInstruments.map(
+  ({ key, modalLabel, icon, guitarNumber }) => ({
+    key: `${key}Progression`,
+    label: `${modalLabel} progression`,
+    sortable: `${key}Progression`,
+    icon,
+    guitarNumber,
+  }),
+);
+const INSTRUMENT_PROGRESSION_COLUMN_KEYS = INSTRUMENT_PROGRESSION_COLUMNS.map(({ key }) => key);
+const DEFAULT_VISIBLE_COLUMNS = [...INSTRUMENT_PROGRESSION_COLUMN_KEYS, "guitarPro", "notes", "instruments"];
 const TABLET_DEFAULT_VISIBLE_COLUMNS = [
-  "progression",
+  ...INSTRUMENT_PROGRESSION_COLUMN_KEYS,
   "guitarPro",
   "notes",
   "tags",
@@ -54,53 +41,38 @@ const TABLET_DEFAULT_VISIBLE_COLUMNS = [
   "instruments",
 ];
 const OPTIONAL_COLUMNS = [
-  { key: "progression", label: "PROGRESSION", sortable: "progressBar" },
   ...INSTRUMENT_PROGRESSION_COLUMNS,
   { key: "guitarPro", label: "GUITAR PRO", sortable: "guitarPro" },
   { key: "notes", label: "NOTES", sortable: "notes" },
   { key: "tags", label: "TAGS", sortable: "tags" },
   { key: "videos", label: "VIDEOS", sortable: "videos" },
-  { key: "instruments", label: "INSTRUMENTS", sortable: "instruments" },
   { key: "addedDate", label: "DATE ADDED", sortable: "addedDate" },
   { key: "lastPlay", label: "LAST PLAY", sortable: "lastPlay" },
+  { key: "instruments", label: "INSTRUMENTS", sortable: "instruments" },
 ];
 
-const COLUMN_WIDTHS = {
-  progression: "minmax(0, 0.6fr)",
-  guitar01Progression: "minmax(0, 0.6fr)",
-  guitar02Progression: "minmax(0, 0.6fr)",
-  bassProgression: "minmax(0, 0.6fr)",
-  keysProgression: "minmax(0, 0.6fr)",
-  drumsProgression: "minmax(0, 0.6fr)",
-  voiceProgression: "minmax(0, 0.6fr)",
-  guitarPro: "minmax(0, 0.5fr)",
-  notes: "minmax(0, 0.38fr)",
-  tags: "minmax(0, 0.72fr)",
-  videos: "minmax(0, 0.42fr)",
-  instruments: "minmax(0, 0.95fr)",
-  addedDate: "minmax(0, 0.55fr)",
-  lastPlay: "minmax(0, 0.55fr)",
+const COLUMN_LAYOUTS = {
+  guitarPro: [76, 0.4],
+  notes: [54, 0.25],
+  tags: [128, 1.5],
+  videos: [60, 0.3],
+  instruments: [216, 1.25],
+  addedDate: [98, 0.45],
+  lastPlay: [98, 0.45],
 };
 
 const normalizeVisibleColumns = (
   columns,
   selectableLimit = Infinity,
-  allowCombinedProgression = false,
 ) => {
   const validKeys = OPTIONAL_COLUMNS.map((column) => column.key);
   const selectedColumns = Array.isArray(columns) ? columns : [];
-  const hasInstrumentProgression = selectedColumns.some((key) =>
-    INSTRUMENT_PROGRESSION_COLUMN_KEYS.includes(key),
-  );
-  const selectedOptionalColumns = selectedColumns.filter(
-    (key) => validKeys.includes(key) && !FIXED_TRAILING_COLUMNS.includes(key),
-  )
-    .filter(
-      (key) =>
-        allowCombinedProgression ||
-        !(hasInstrumentProgression && key === "progression"),
-    )
-    .slice(0, selectableLimit);
+  const selectedKeys = new Set(selectedColumns.flatMap((key) =>
+    key === "progression" ? INSTRUMENT_PROGRESSION_COLUMN_KEYS : [key],
+  ));
+  const selectedOptionalColumns = validKeys.filter(
+    (key) => selectedKeys.has(key) && !FIXED_TRAILING_COLUMNS.includes(key),
+  ).slice(0, selectableLimit);
 
   return [
     ...selectedOptionalColumns,
@@ -159,7 +131,7 @@ function DashList2({ searchTerm = "" }) {
       );
       const validStored = Array.isArray(stored)
         ? stored.filter((key) =>
-            OPTIONAL_COLUMNS.some((column) => column.key === key),
+            key === "progression" || OPTIONAL_COLUMNS.some((column) => column.key === key),
           )
         : [];
       if (!validStored.length) {
@@ -276,20 +248,6 @@ function DashList2({ searchTerm = "" }) {
   }, [selectedSetlists]);
 
   useEffect(() => {
-    if (!isTabletCompactLayout) return;
-
-    setVisibleColumns((current) => {
-      if (!current.includes("progression")) return current;
-      const next = current.filter(
-        (key) => !INSTRUMENT_PROGRESSION_COLUMN_KEYS.includes(key),
-      );
-      if (next.length === current.length) return current;
-      setLocalStorageJsonSafe(visibleColumnsStorageKey, next);
-      return next;
-    });
-  }, [isTabletCompactLayout, visibleColumnsStorageKey]);
-
-  useEffect(() => {
     if (!isTabletColumnLimited) return;
 
     setVisibleColumns((current) => {
@@ -380,17 +338,7 @@ function DashList2({ searchTerm = "" }) {
       const nextSelectionBase = isSelected
         ? current.filter((key) => key !== columnKey)
         : [...current, columnKey];
-      const nextSelection = INSTRUMENT_PROGRESSION_COLUMN_KEYS.includes(columnKey)
-        ? nextSelectionBase.filter((key) => key !== "progression")
-        : columnKey === "progression"
-          ? nextSelectionBase.filter(
-              (key) => !INSTRUMENT_PROGRESSION_COLUMN_KEYS.includes(key),
-            )
-          : nextSelectionBase;
-      const next = normalizeVisibleColumns(
-        nextSelection,
-        Infinity,
-      );
+      const next = normalizeVisibleColumns(nextSelectionBase);
       const selectableCount = next.filter(
         (key) => !FIXED_TRAILING_COLUMNS.includes(key),
       ).length;
@@ -404,50 +352,21 @@ function DashList2({ searchTerm = "" }) {
     });
   };
 
-  const handleMoveColumn = (columnKey, direction) => {
-    if (FIXED_TRAILING_COLUMNS.includes(columnKey)) return;
-
-    setVisibleColumns((current) => {
-      const currentIndex = current.indexOf(columnKey);
-      const nextIndex = currentIndex + direction;
-
-      if (currentIndex === -1 || nextIndex < 0 || nextIndex >= current.length) {
-        return current;
-      }
-
-      const next = [...current];
-      const [movedColumn] = next.splice(currentIndex, 1);
-      next.splice(nextIndex, 0, movedColumn);
-      const normalizedNext = normalizeVisibleColumns(
-        next,
-        Infinity,
-      );
-      setLocalStorageJsonSafe(visibleColumnsStorageKey, normalizedNext);
-      return normalizedNext;
-    });
-  };
-
   const orderedVisibleColumns = normalizeVisibleColumns(
     visibleColumns,
     Infinity,
   );
-  const optionalGridColumns = orderedVisibleColumns
-    .map((key) => COLUMN_WIDTHS[key] || "minmax(7rem, 1fr)")
-    .join(" ");
-  const getTabletColumnWidth = (key) => {
-    if (key === "instruments") return "minmax(0, 0.78fr)";
-    if (key === "tags") return "minmax(0, 0.7fr)";
-    if (key === "addedDate" || key === "lastPlay") return "minmax(0, 0.6fr)";
-    return "minmax(0, 0.52fr)";
-  };
-  const tabletGridColumns = orderedVisibleColumns
-    .map((key) => getTabletColumnWidth(key))
-    .join(" ");
-  const listGridTemplateColumns = isTabletColumnLimited
-    ? `4% 16% 15% ${tabletGridColumns}`
-    : `4% 16% 15%${
-        orderedVisibleColumns.length ? ` ${optionalGridColumns}` : ""
-      }`;
+  const tracks = [
+    [36, 0],
+    [132, 1.5],
+    [108, 1.1],
+    ...orderedVisibleColumns.map((key) => COLUMN_LAYOUTS[key] || [44, 0.15]),
+  ];
+  const listGridTemplateColumns = tracks.map(([minimum, weight]) =>
+    weight ? `minmax(${minimum}px, ${weight}fr)` : `${minimum}px`,
+  ).join(" ");
+  const tableMinimumWidth = tracks.reduce((sum, [minimum]) => sum + minimum, 24)
+    + (tracks.length - 1) * 4;
 
   return (
     <div className="h-full min-h-0 w-full overflow-hidden">
@@ -460,9 +379,9 @@ function DashList2({ searchTerm = "" }) {
         selectedSetlists={selectedSetlists}
         setSelectedSetlists={setSelectedSetlists}
         visibleSongs={displaySongs}
+        librarySongs={songs}
         visibleColumns={visibleColumns}
         onToggleColumn={handleToggleColumn}
-        onMoveColumn={handleMoveColumn}
         canSelectAllColumns={canSelectAllColumns}
         maxSelectableColumns={maxSelectableColumns}
         songNumberSortOrder={
@@ -512,17 +431,13 @@ function DashList2({ searchTerm = "" }) {
         </div>
       ) : (
         // ----- MODO DESKTOP -----
-        <div className="mx-auto h-full min-h-0 w-full overflow-hidden">
-          <div className="mt-0 flex h-full min-h-0 flex-col overflow-hidden rounded-lg">
+        <div className="mx-auto h-full min-h-0 w-full overflow-auto">
+          <div className="flex min-h-full flex-col rounded-lg" style={{ minWidth: tableMinimumWidth }}>
             {!optStatus ? (
-              <div className="dashboard-column-header z-40 shrink-0">
+              <div className="dashboard-column-header sticky top-0 z-40 shrink-0 bg-[#eee]">
                 <div className="neuphormism-b !bg-[#dddbdb] mt-2">
                   <div
-                    className={`grid items-center rounded-t-md ${
-                      isTabletColumnLimited
-                        ? "gap-1 px-2 py-3 text-[10px] leading-tight"
-                        : "gap-2 p-3 text-[clamp(10px,1.35vw,13px)]"
-                    }`}
+                    className="grid items-center gap-1 rounded-t-md px-3 py-3 text-xs leading-tight"
                     style={{
                       gridTemplateColumns: listGridTemplateColumns,
                     }}
@@ -565,18 +480,24 @@ function DashList2({ searchTerm = "" }) {
                           orderedVisibleColumns.indexOf(b.key),
                       )
                       .map((column) => (
-                        <div
+                        <button
                           key={column.key}
-                          className="cursor-pointer text-center"
+                          type="button"
+                          aria-label={column.label}
+                          title={column.label}
+                          className="flex min-h-6 items-center justify-center gap-0.5 text-center"
                           onClick={() => handleSort(column.sortable)}
                         >
-                          <span>
-                            {column.label}
+                            {column.icon ? (
+                              <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+                                <column.icon className="size-5" />
+                                {column.guitarNumber && <small>{column.guitarNumber}</small>}
+                              </span>
+                            ) : column.label}
                             {sortColumn === column.sortable ? (
-                              <span>{sortOrder === "asc" ? " ▲" : " ▼"}</span>
+                              <span aria-hidden="true">{sortOrder === "asc" ? "▲" : "▼"}</span>
                             ) : null}
-                          </span>
-                        </div>
+                        </button>
                       ))}
                   </div>
 
@@ -592,7 +513,7 @@ function DashList2({ searchTerm = "" }) {
 
             {!optStatus ? (
               <ul
-                className={`min-h-0 flex-1 overflow-auto z-0 ${
+                className={`min-h-0 flex-1 z-0 ${
                   isTabletColumnLimited ? "pb-4" : "pb-6"
                 } mt-2`}
               >

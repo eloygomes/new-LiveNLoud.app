@@ -2493,19 +2493,9 @@ main{
     font-size: 90%;
   }
 
-    .dashboard-instruments-cell {
-    gap: 0.6rem;
-    overflow: visible;
-  }
-
     .dashboard-instrument-icon {
     width: 1rem;
     height: 1rem;
-  }
-
-  .dashboard-table-row {
-    gap: 0.25rem;
-    padding: 0.7rem 0.5rem;
   }
 
   .dashboard-table-row > div,
@@ -2522,8 +2512,6 @@ main{
 
   .dashboard-options-mini {
     top: 78px;
-    height: calc(100vh - 5.4rem);
-    width: 91%;
   }
 
   .dashboard-options-mini > div > div:nth-child(2) {
@@ -2940,14 +2928,9 @@ main{
 }
 
 @media (min-width: 1366px) {
-  .dashboard-instruments-cell {
-    gap: 0.3rem;
-    overflow: visible;
-  }
-
   .dashboard-instrument-icon {
-    width: 1.9rem;
-    height: 1.9rem;
+    width: 1.15rem;
+    height: 1.15rem;
   }
 
   .dashboard-instrument-svg {

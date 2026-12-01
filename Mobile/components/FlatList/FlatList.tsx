@@ -21,7 +21,7 @@ import {
 } from "react-native";
 import FontAwesome5 from "react-native-vector-icons/FontAwesome5";
 import { SafeAreaView, SafeAreaProvider } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
+import ProgressRing from "@/components/ProgressBar/ProgressRing";
 import { useFocusEffect } from "@react-navigation/native";
 import InstrumentIcon, {
   InstrumentIconName,
@@ -31,6 +31,7 @@ import InstrumentIcon, {
 import { Instruments } from "../../shared/types";
 
 type InstrumentContent = {
+  progress?: string | number;
   songCifra?: string;
   songChords?: string;
   songTabs?: string;
@@ -38,7 +39,7 @@ type InstrumentContent = {
   notes?: string;
 };
 
-export type SongListColumnKey = "progression" | "notes" | "instruments";
+export type SongListColumnKey = `${keyof Instruments}Progression` | "notes" | "instruments";
 
 export type SelectPayload = {
   song?: string;
@@ -78,7 +79,6 @@ type ItemProps = {
   artist: string;
   offlineEnabled?: boolean;
   offlineMode?: boolean;
-  progressBar?: number;
   instruments?: Instruments;
   guitar01?: InstrumentContent;
   guitar02?: InstrumentContent;
@@ -88,6 +88,15 @@ type ItemProps = {
   voice?: InstrumentContent;
   visibleColumns: SongListColumnKey[];
   onPress: () => void;
+};
+
+const instrumentProgressLabels = {
+  guitar01: "Guitar 1",
+  guitar02: "Guitar 2",
+  bass: "Bass",
+  keys: "Keys",
+  drums: "Drums",
+  voice: "Voice",
 };
 
 const instrumentMeta: {
@@ -102,40 +111,10 @@ const instrumentMeta: {
   { key: "voice", icon: "microphone" },
 ];
 
-const ProgressCircle = ({ progress = 0 }: { progress?: number }) => {
-  const size = 18;
-  const strokeWidth = 3;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const safeProgress = Math.max(0, Math.min(100, Number(progress) || 0));
-  const strokeDashoffset = circumference - (safeProgress / 100) * circumference;
-
-  return (
-    <Svg width={size} height={size}>
-      <Circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        stroke="#d7d7d7"
-        strokeWidth={strokeWidth}
-        fill="none"
-      />
-      <Circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        stroke="#d9ad26"
-        strokeWidth={strokeWidth}
-        fill="none"
-        strokeDasharray={`${circumference} ${circumference}`}
-        strokeDashoffset={strokeDashoffset}
-        strokeLinecap="round"
-        rotation="-90"
-        origin={`${size / 2}, ${size / 2}`}
-      />
-    </Svg>
-  );
-};
+export const instrumentProgressColumns = instrumentMeta.map(({ key }) => ({
+  key: `${key}Progression` as const,
+  label: `${instrumentProgressLabels[key]} progression`,
+}));
 
 const Item = ({
   index,
@@ -143,7 +122,6 @@ const Item = ({
   artist,
   offlineEnabled,
   offlineMode,
-  progressBar = 0,
   instruments,
   guitar01,
   guitar02,
@@ -179,14 +157,21 @@ const Item = ({
                   </Text>
                 </View>
               ) : null}
-              {visibleColumns.includes("progression") ? (
-                <View style={styles.progressChip}>
-                  <ProgressCircle progress={progressBar} />
-                  <Text style={styles.progressText}>
-                    {Number(progressBar || 0)}%
-                  </Text>
-                </View>
-              ) : null}
+              {instrumentMeta
+                .filter(({ key }) => visibleColumns.includes(`${key}Progression`))
+                .map(({ key, icon }) => {
+                  const content = { guitar01, guitar02, bass, keys, drums, voice }[key];
+                  const label = instrumentProgressLabels[key];
+                  return (
+                    <View key={key} style={styles.progressChip}>
+                      <InstrumentIcon name={icon} size={12} color="#daa520" />
+                      {key === "guitar01" || key === "guitar02" ? (
+                        <Text style={styles.progressText}>{key === "guitar01" ? "1" : "2"}</Text>
+                      ) : null}
+                      <ProgressRing progress={content?.progress} label={label} />
+                    </View>
+                  );
+                })}
               {visibleColumns.includes("notes") ? (
                 <View
                   style={[
@@ -401,7 +386,6 @@ const FLComp = forwardRef<FLCompHandle, FlatListProps>(
                   artist={item.artist ?? ""}
                   offlineEnabled={item.offlineEnabled}
                   offlineMode={offlineMode}
-                  progressBar={item.progressBar}
                   instruments={item.instruments}
                   guitar01={item.guitar01}
                   guitar02={item.guitar02}

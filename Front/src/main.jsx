@@ -147,6 +147,7 @@ const YouTubePopupDone = () => {
           sessionStorage.getItem("youtube_playlist_name") || "",
         ).trim();
         const rawSongs = sessionStorage.getItem("youtube_playlist_songs") || "[]";
+        const options = JSON.parse(sessionStorage.getItem("youtube_playlist_options") || "null");
         const songs = normalizeSongsForYouTubeExport(JSON.parse(rawSongs));
         const token = pickStoredJwtToken();
 
@@ -161,7 +162,8 @@ const YouTubePopupDone = () => {
         const data = await exportYouTubePlaylist({
           playlistName,
           songs,
-          privacyStatus: "public",
+          privacyStatus: options?.visibility || "public",
+          description: options?.description,
           token,
         });
 
@@ -169,6 +171,7 @@ const YouTubePopupDone = () => {
 
         sessionStorage.removeItem("youtube_playlist_name");
         sessionStorage.removeItem("youtube_playlist_songs");
+        sessionStorage.removeItem("youtube_playlist_options");
         sessionStorage.removeItem("yt_export_attempted");
 
         const added = data?.added ?? "?";
@@ -185,6 +188,7 @@ const YouTubePopupDone = () => {
               href: window.location.href,
               added,
               notFound,
+              playlistId: data?.playlistId,
             },
             window.location.origin,
           );
@@ -198,7 +202,9 @@ const YouTubePopupDone = () => {
       }
     }
 
-    exportFromPopupStorage();
+    queueMicrotask(() => {
+      if (active) exportFromPopupStorage();
+    });
 
     return () => {
       active = false;

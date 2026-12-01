@@ -14,6 +14,7 @@ import FontAwesome5 from "react-native-vector-icons/FontAwesome5";
 import {
   SelectPayload,
   SongListColumnKey,
+  instrumentProgressColumns,
 } from "@/components/FlatList/FlatList";
 import {
   getCurrentUserEmail,
@@ -46,7 +47,7 @@ const instrumentLabels: { key: keyof Instruments; label: string }[] = [
 ];
 
 const columnOptions: { key: SongListColumnKey; label: string }[] = [
-  { key: "progression", label: "Progression" },
+  ...instrumentProgressColumns,
   { key: "notes", label: "Notes" },
   { key: "instruments", label: "Instruments" },
 ];

@@ -64,9 +64,8 @@ function renderDashboardOptions(customProps = {}) {
           instruments: { guitar01: true },
         },
       ]}
-      visibleColumns={["progression", "tags"]}
+      visibleColumns={["guitar01Progression", "tags"]}
       onToggleColumn={vi.fn()}
-      onMoveColumn={vi.fn()}
       canSelectAllColumns
       maxSelectableColumns={7}
       offlineInfo={{
@@ -306,7 +305,7 @@ describe("DashboardOptions", () => {
     expect(screen.getByLabelText("Tag draft")).toHaveValue("Rehearsal");
   });
 
-  it("shows both tablet column groups and explains when instrument progressions are locked", () => {
+  it("shows both tablet column groups with independent instrument progressions", () => {
     Object.defineProperty(window, "innerWidth", {
       value: 768,
       configurable: true,
@@ -316,19 +315,14 @@ describe("DashboardOptions", () => {
       configurable: true,
     });
 
-    renderDashboardOptions({ visibleColumns: ["progression", "tags"] });
+    renderDashboardOptions({ visibleColumns: ["guitar01Progression", "tags"] });
     fireEvent.click(
       screen.getByRole("button", { name: "Open Column Data settings" }),
     );
 
     expect(screen.getByText("Items")).toBeInTheDocument();
     expect(screen.getByText("Instrument Progression")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Desligue Progression para liberar as progressões por instrumento.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Guitar 1 progression")).toBeDisabled();
+    expect(screen.getByLabelText("Guitar 1 progression")).toBeChecked();
     expect(screen.queryByRole("button", { name: "Items" })).not.toBeInTheDocument();
   });
 
@@ -347,11 +341,6 @@ describe("DashboardOptions", () => {
       screen.getByRole("button", { name: "Open Column Data settings" }),
     );
 
-    expect(
-      screen.getByText(
-        "Progression está desligado. Escolha as progressões de instrumento que deseja exibir.",
-      ),
-    ).toBeInTheDocument();
     expect(screen.getByLabelText("Guitar 1 progression")).toBeEnabled();
   });
 
@@ -383,14 +372,14 @@ describe("DashboardOptions", () => {
 
     expect(screen.getByLabelText("Videos")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Instrument Progression" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "Instrument Progression" }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Move Progression/ }),
     ).not.toBeInTheDocument();
   });
 
-  it("reveals the mobile instrument progression tab only without general progression", () => {
+  it("opens the mobile instrument progression tab", () => {
     Object.defineProperty(window, "innerWidth", {
       value: 375,
       configurable: true,
@@ -409,7 +398,7 @@ describe("DashboardOptions", () => {
     expect(instrumentsTab).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("disables instrument progressions before enabling general progression on mobile", () => {
+  it("toggles instrument progressions independently on mobile", () => {
     Object.defineProperty(window, "innerWidth", {
       value: 375,
       configurable: true,
@@ -421,31 +410,25 @@ describe("DashboardOptions", () => {
       onToggleColumn,
     });
     fireEvent.click(screen.getByRole("button", { name: "Open Column Data" }));
-    fireEvent.click(screen.getByLabelText("Progression"));
-
-    expect(onToggleColumn.mock.calls).toEqual([
-      ["guitar01Progression"],
-      ["bassProgression"],
-      ["progression"],
-    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Instrument Progression" }));
+    fireEvent.click(screen.getByLabelText("Guitar 1 progression"));
+    expect(onToggleColumn.mock.calls).toEqual([["guitar01Progression"]]);
   });
 
-  it("calls the column handlers when the user toggles or reorders columns", () => {
+  it("toggles visibility without showing column reordering controls", () => {
     Object.defineProperty(window, "innerWidth", {
       value: 1200,
       configurable: true,
     });
 
     const onToggleColumn = vi.fn();
-    const onMoveColumn = vi.fn();
 
-    renderDashboardOptions({ onToggleColumn, onMoveColumn });
+    renderDashboardOptions({ onToggleColumn });
 
     fireEvent.click(screen.getByLabelText("Videos"));
-    fireEvent.click(screen.getByRole("button", { name: "Move Progression later" }));
+    expect(screen.queryByRole("button", { name: /^Move / })).not.toBeInTheDocument();
 
     expect(onToggleColumn).toHaveBeenCalledWith("videos");
-    expect(onMoveColumn).toHaveBeenCalledWith("progression", 1);
   });
 
   it("toggles offline content from the options panel", async () => {

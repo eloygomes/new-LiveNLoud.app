@@ -146,7 +146,7 @@ async function getValidYouTubeAccessToken({ userId }) {
 }
 
 // ===== helper: tenta export e se der invalidCredentials faz refresh 1x =====
-async function exportWithRetry({ userId, playlistName, songs, privacyStatus, delayMs }) {
+async function exportWithRetry({ userId, playlistName, songs, privacyStatus, description, delayMs }) {
   const col = await getAuthCollection();
 
   // 1) pega token atual (pode estar expirado, mas tentamos)
@@ -158,6 +158,7 @@ async function exportWithRetry({ userId, playlistName, songs, privacyStatus, del
       playlistName,
       songs,
       privacyStatus,
+      description,
       delayMs,
     });
   } catch (err) {
@@ -197,6 +198,7 @@ async function exportWithRetry({ userId, playlistName, songs, privacyStatus, del
       playlistName,
       songs,
       privacyStatus,
+      description,
       delayMs,
     });
   }
@@ -383,6 +385,7 @@ router.post("/export", authenticateJWT, async (req, res) => {
     const playlistName = String(req.body?.playlistName || "").trim();
     const songs = Array.isArray(req.body?.songs) ? req.body.songs : [];
     const privacyStatus = String(req.body?.privacyStatus || "public");
+    const description = typeof req.body?.description === "string" ? req.body.description.slice(0, 300) : undefined;
     const delayMs = Number(req.body?.delayMs ?? 350);
 
     if (!playlistName) {
@@ -397,6 +400,7 @@ router.post("/export", authenticateJWT, async (req, res) => {
       playlistName,
       songs,
       privacyStatus,
+      description,
       delayMs,
     });
 

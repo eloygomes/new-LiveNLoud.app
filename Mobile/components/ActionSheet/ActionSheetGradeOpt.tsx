@@ -7,7 +7,6 @@ import {
   View,
 } from "react-native";
 import React from "react";
-import PBar from "../ProgressBar/PBar";
 import ActionSheetGradeOptBtn from "./ActionSheetGradeOptBtn";
 import { Instruments } from "@/shared/types"; // Import the correct Instruments type
 import { useRouter } from "expo-router";
@@ -22,13 +21,13 @@ interface Props {
   song: string;
   artist: string;
   instruments?: Instruments; // Use the strongly-typed Instruments
-  progressBar: number; // progressBar as number
   songCifra: string;
   apiText: string;
   instrumentData?: Partial<
     Record<
       keyof Instruments,
       {
+        progress?: number | string;
         songCifra?: string;
         songChords?: string;
         songTabs?: string;
@@ -44,7 +43,6 @@ const ActionSheetGradeOpt = ({
   song,
   artist,
   instruments,
-  progressBar,
   songCifra,
   instrumentData,
   offlineEnabled = false,
@@ -160,19 +158,6 @@ const ActionSheetGradeOpt = ({
 
   return (
     <View style={styles.container}>
-      <View style={styles.progressBarParent}>
-        <View style={styles.progressionBarTitleParent}>
-          <View>
-            <Text style={styles.sectionKicker}>Progression</Text>
-            <Text style={styles.progressionTitle}>Practice progress</Text>
-          </View>
-          <View style={styles.progressValueBadge}>
-            <Text style={styles.progressValueText}>{progressBar}%</Text>
-          </View>
-        </View>
-        <PBar progress={progressBar / 100} color="#daa520" />
-      </View>
-
       <View style={styles.instrumentHeader}>
         <Text style={styles.sectionKicker}>Open presentation</Text>
         <Text style={styles.instrumentHint}>Choose an available instrument</Text>
@@ -184,6 +169,7 @@ const ActionSheetGradeOpt = ({
           artist={artist}
           text="Guitar 1"
           apiText="guitar01"
+          progress={instrumentData?.guitar01?.progress}
           status={safeInstruments.guitar01}
           songCifra={getInstrumentText("guitar01")}
           icon="guitar"
@@ -194,6 +180,7 @@ const ActionSheetGradeOpt = ({
           artist={artist}
           text="Guitar 2"
           apiText="guitar02"
+          progress={instrumentData?.guitar02?.progress}
           status={safeInstruments.guitar02}
           songCifra={getInstrumentText("guitar02")}
           icon="guitar"
@@ -203,6 +190,7 @@ const ActionSheetGradeOpt = ({
           artist={artist}
           text="Bass"
           apiText="bass"
+          progress={instrumentData?.bass?.progress}
           status={safeInstruments.bass}
           songCifra={getInstrumentText("bass")}
           icon="bass"
@@ -212,6 +200,7 @@ const ActionSheetGradeOpt = ({
           artist={artist}
           text="Keys"
           apiText="keys"
+          progress={instrumentData?.keys?.progress}
           status={safeInstruments.keys}
           songCifra={getInstrumentText("keys")}
           icon="piano-keys"
@@ -221,6 +210,7 @@ const ActionSheetGradeOpt = ({
           artist={artist}
           text="Drums"
           apiText="drums"
+          progress={instrumentData?.drums?.progress}
           status={safeInstruments.drums}
           songCifra={getInstrumentText("drums")}
           icon="drum"
@@ -230,6 +220,7 @@ const ActionSheetGradeOpt = ({
           artist={artist}
           text="Vocals"
           apiText="voice"
+          progress={instrumentData?.voice?.progress}
           status={safeInstruments.voice}
           songCifra={getInstrumentText("voice")}
           icon="microphone"
@@ -277,46 +268,11 @@ const styles = StyleSheet.create({
   container: {
     paddingBottom: 6,
   },
-  progressBarParent: {
-    backgroundColor: "#f7f7f7",
-    borderRadius: 20,
-    elevation: 4,
-    marginBottom: 14,
-    padding: 14,
-    shadowColor: "#c8c8c8",
-    shadowOffset: { width: 5, height: 5 },
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-  },
-  progressionBarTitleParent: {
-    alignItems: "center",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
   sectionKicker: {
-    color: "#d3a82c",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 2,
+    color: "#8a6000",
+    fontSize: 11,
+    fontWeight: "800",
     textTransform: "uppercase",
-  },
-  progressionTitle: {
-    color: "#050505",
-    fontSize: 15,
-    fontWeight: "900",
-    marginTop: 3,
-  },
-  progressValueBadge: {
-    backgroundColor: "#050505",
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  progressValueText: {
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: "900",
   },
   instrumentHeader: {
     marginBottom: 10,

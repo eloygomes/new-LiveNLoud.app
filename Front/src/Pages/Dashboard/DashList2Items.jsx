@@ -1,3 +1,4 @@
+import ProgressRing from "../../components/ProgressRing";
 /* eslint-disable react/prop-types */
 import { useEffect, useState, useMemo, useRef } from "react";
 import {
@@ -6,13 +7,7 @@ import {
   setSongOfflineEnabled,
 } from "../../Tools/Controllers";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  GiDrumKit,
-  GiGuitar,
-  GiGuitarBassHead,
-  GiMicrophone,
-  GiPianoKeys,
-} from "react-icons/gi";
+import { dashboardInstruments as instrumentLabels } from "./dashboardInstruments";
 import {
   FaCalendarPlus,
   FaFileCode,
@@ -62,14 +57,6 @@ function DashList2Items({
   const longPressTriggeredRef = useRef(false);
   const tooltipTimerRef = useRef(null);
 
-  const instrumentLabels = [
-    { key: "guitar01", label: "G1", modalLabel: "Guitar 1", icon: GiGuitar },
-    { key: "guitar02", label: "G2", modalLabel: "Guitar 2", icon: GiGuitar },
-    { key: "bass", label: "B", modalLabel: "Bass", icon: GiGuitarBassHead },
-    { key: "keys", label: "K", modalLabel: "Keys", icon: GiPianoKeys },
-    { key: "drums", label: "D", modalLabel: "Drums", icon: GiDrumKit },
-    { key: "voice", label: "V", modalLabel: "Vocals", icon: GiMicrophone },
-  ];
 
   useEffect(() => {
     if (songsProp) {
@@ -230,7 +217,7 @@ function DashList2Items({
   const optionalCellClass =
     "flex min-w-0 max-w-full items-center justify-center overflow-hidden px-1";
   const dateCellClass =
-    "flex min-w-0 max-w-full items-center justify-center gap-0.5 overflow-hidden px-0.5 text-[clamp(7px,0.95vw,12px)] font-semibold leading-none text-gray-600";
+    "flex min-w-0 max-w-full items-center justify-center gap-0.5 px-0.5 text-[11px] font-semibold leading-none text-gray-600";
 
   const sortedData = useMemo(() => {
     if (!data) return [];
@@ -313,35 +300,12 @@ function DashList2Items({
   }, [isLoading, sortedData]);
 
   const renderOptionalCell = (item, columnKey) => {
-    if (columnKey === "progression") {
-      return (
-        <div className={optionalCellClass}>
-          <div className="w-full bg-gray-200 rounded-full input-neumorfismo">
-            <div
-              className="bg-[#DAA520] rounded text-center py-1 text-[8pt] leading-none text-black"
-              style={{ width: `${item.progressBar || 0}%` }}
-            >
-              {item.progressBar || 0}%
-            </div>
-          </div>
-        </div>
-      );
-    }
-
     if (INSTRUMENT_PROGRESSION_COLUMN_MAP[columnKey]) {
       const instrumentKey = INSTRUMENT_PROGRESSION_COLUMN_MAP[columnKey];
-      const progress = getInstrumentProgress(item, instrumentKey);
-
+      const instrument = instrumentLabels.find(({ key }) => key === instrumentKey);
       return (
         <div className={optionalCellClass}>
-          <div className="w-full bg-gray-200 rounded-full input-neumorfismo">
-            <div
-              className="bg-[#DAA520] rounded text-center py-1 text-[8pt] leading-none text-black"
-              style={{ width: `${progress}%` }}
-            >
-              {progress}%
-            </div>
-          </div>
+          <ProgressRing value={getInstrumentProgress(item, instrumentKey)} label={`${instrument.modalLabel || instrument.label} progression`} />
         </div>
       );
     }
@@ -350,12 +314,12 @@ function DashList2Items({
       const tags = Array.isArray(item.setlist) ? item.setlist : [];
       return (
         <div className="min-w-0 max-w-full overflow-hidden px-1">
-          <div className="flex min-w-0 max-w-full gap-1 overflow-hidden">
+          <div className="flex min-w-0 flex-wrap gap-1">
             {tags.length ? (
               tags.map((tag) => (
                 <span
                   key={tag}
-                  className="min-w-0 truncate rounded-full bg-[goldenrod] px-2 py-1 text-[10px] font-medium text-black"
+                  className="max-w-full break-all rounded-full bg-[goldenrod] px-2 py-1 text-[10px] font-medium text-black"
                   title={tag}
                 >
                   {tag}
@@ -423,7 +387,7 @@ function DashList2Items({
 
     if (columnKey === "instruments") {
       return (
-        <ul className="dashboard-instruments-cell flex min-w-0 max-w-full flex-row justify-center gap-[clamp(0.05rem,0.35vw,0.45rem)] overflow-hidden px-0">
+        <ul className="flex min-w-0 flex-wrap justify-center gap-1">
           {instrumentLabels.map((instrument) => (
             <li key={instrument.key} className="z-10 list-none shrink-0">
               {item.instruments && item.instruments[instrument.key] ? (
@@ -439,7 +403,9 @@ function DashList2Items({
                       )}`,
                     );
                   }}
-                  className={`${DASHBOARD_INSTRUMENT_ICON_CLASS} ${
+                  type="button"
+                  title={`Open ${instrument.modalLabel} chart`}
+                  className={`flex size-8 items-center justify-center rounded-md hover:bg-amber-100 focus-visible:ring-2 focus-visible:ring-amber-600 ${
                     selectedProgressionInstruments.includes(instrument.key)
                       ? "text-[goldenrod]"
                       : "text-gray-700"
@@ -448,7 +414,7 @@ function DashList2Items({
                   {renderCompactInstrumentIcon(instrument)}
                 </button>
               ) : (
-                  <span className={`${DASHBOARD_INSTRUMENT_ICON_CLASS} text-gray-400`}>
+                <span className="flex size-8 items-center justify-center text-gray-400">
                   {renderCompactInstrumentIcon(instrument)}
                 </span>
               )}
@@ -462,7 +428,7 @@ function DashList2Items({
       return (
         <div className={dateCellClass}>
           <FaCalendarPlus className="shrink-0 text-[goldenrod]" />
-          <span className="min-w-0 truncate whitespace-nowrap">
+          <span className="whitespace-nowrap">
             {getAddedDate(item) || "-"}
           </span>
         </div>
@@ -473,7 +439,7 @@ function DashList2Items({
       return (
         <div className={dateCellClass}>
           <FaHistory className="shrink-0 text-[goldenrod]" />
-          <span className="min-w-0 truncate whitespace-nowrap">
+          <span className="whitespace-nowrap">
             {getLastPlayDate(item)}
           </span>
         </div>
@@ -657,27 +623,11 @@ function DashList2Items({
                       >
                         {item.artist || "N/A"}
                       </div>
-                      {visibleColumns.includes("progression") ? (
-                        <div className="mt-2 flex items-center">
-                          <div className="inline-flex items-center gap-1 rounded-full bg-[#f5f5f5] px-1.5 py-0.5">
-                            <div className="h-3 w-3 rounded-full border-2 border-[#d7d7d7] border-t-[#d9ad26]" />
-                            <span className="text-[10px] font-bold text-[#5b5b5b]">
-                              {item.progressBar || 0}%
-                            </span>
-                          </div>
-                          {offlineMode ? (
-                            <span
-                              className={`ml-2 inline-flex items-center rounded-full px-2 py-1 text-[10px] font-bold uppercase ${
-                                item.offlineEnabled
-                                  ? "bg-[goldenrod] text-black"
-                                  : "bg-[#e5e7eb] text-gray-600"
-                              }`}
-                            >
-                              {item.offlineEnabled ? "offline" : "internet"}
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : null}
+                      {offlineMode && (
+                        <span className="mt-2 inline-flex rounded-full bg-gray-200 px-2 py-1 text-[10px] font-bold uppercase">
+                          {item.offlineEnabled ? "offline" : "internet"}
+                        </span>
+                      )}
                       {selectedProgressionInstruments.length ? (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {selectedProgressionInstruments.map(
@@ -700,7 +650,7 @@ function DashList2Items({
                                   {InstrumentIcon ? (
                                     <InstrumentIcon className="h-3 w-3 text-[goldenrod]" />
                                   ) : null}
-                                  <span>{progress}%</span>
+                                  <ProgressRing value={progress} label={`${instrument?.modalLabel || instrument?.label} progression`} />
                                 </span>
                               );
                             },
@@ -846,7 +796,7 @@ function DashList2Items({
                 }}
               />
               <div
-                className="dashboard-table-row grid items-center gap-2 border-b border-gray-400 px-3 py-2 cursor-pointer hover:bg-gray-200 z-0"
+                className="dashboard-table-row grid items-center gap-1 border-b border-gray-400 px-3 py-2 cursor-pointer hover:bg-gray-200 z-0"
                 style={{
                     gridTemplateColumns:
                     gridTemplateColumns ||
@@ -861,7 +811,7 @@ function DashList2Items({
                   {item.__dashboardIndex + 1}
                 </div>
                 <div
-                  className="dashboard-row-song overflow-hidden text-ellipsis whitespace-nowrap px-2"
+                  className="dashboard-row-song min-w-0 break-words px-2"
                   title={item.song || ""}
                 >
                   <span>{item.song || "N/A"}</span>
@@ -878,7 +828,7 @@ function DashList2Items({
                   ) : null}
                 </div>
                 <div
-                  className="dashboard-row-artist overflow-hidden text-ellipsis whitespace-nowrap px-2"
+                  className="dashboard-row-artist min-w-0 break-words px-2"
                   title={item.artist || ""}
                 >
                   {item.artist || "N/A"}

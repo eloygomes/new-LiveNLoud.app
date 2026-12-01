@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { exchangeCodeForToken } from "./spotifyAuth";
 import { FaSpotify } from "react-icons/fa";
 import { formatDisplayDate } from "../../Tools/dateFormat";
@@ -6,6 +6,7 @@ import { setLocalStorageItemSafe } from "../../Tools/storageSafe";
 
 export default function SpotifyCallback() {
   const [status, setStatus] = useState("Autenticando...");
+  const started = useRef(false);
 
   async function fetchSpotifyMe(accessToken) {
     const res = await fetch("https://api.spotify.com/v1/me", {
@@ -20,7 +21,7 @@ export default function SpotifyCallback() {
     return data; // { id, ... }
   }
 
-  async function createSpotifyPlaylist({ accessToken, userId, name }) {
+  async function createSpotifyPlaylist({ accessToken, userId, name, description, visibility }) {
     const res = await fetch(
       `https://api.spotify.com/v1/users/${encodeURIComponent(
         userId
@@ -33,8 +34,8 @@ export default function SpotifyCallback() {
         },
         body: JSON.stringify({
           name,
-          public: false,
-          description: "Playlist criada automaticamente pelo LiveNLoud",
+          public: visibility === "public",
+          description: description ?? "Playlist criada automaticamente pelo LiveNLoud",
         }),
       }
     );
@@ -114,18 +115,28 @@ export default function SpotifyCallback() {
   }
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
     const error = params.get("error");
     const state = params.get("state");
+    const options = JSON.parse(sessionStorage.getItem("spotify_playlist_options") || "null");
+    const report = (result) => {
+      if (!options || !window.opener) return false;
+      window.opener.postMessage({ type: "SPOTIFY_PLAYLIST_RESULT", ...result }, window.location.origin);
+      return true;
+    };
 
     if (error) {
       setStatus(`Erro: ${error}`);
+      report({ error });
       return;
     }
 
     if (!code) {
       setStatus("Nenhum código recebido.");
+      report({ error: "Nenhum código recebido." });
       return;
     }
 
@@ -155,6 +166,7 @@ export default function SpotifyCallback() {
         const songs = rawSongs ? JSON.parse(rawSongs) : [];
 
         if (!songs.length) {
+          if (report({ error: "Nenhuma música para exportar." })) return;
           setStatus(
             "✅ Spotify conectado, mas não encontrei músicas para adicionar (spotify_playlist_songs vazio)."
           );
@@ -170,6 +182,7 @@ export default function SpotifyCallback() {
           accessToken: tokenData.access_token,
           userId: me.id,
           name: playlistName,
+          ...options,
         });
 
         setLocalStorageItemSafe("spotify_last_playlist_id", playlist.id);
@@ -219,6 +232,7 @@ export default function SpotifyCallback() {
         const uniqueUris = Array.from(new Set(uris));
 
         if (!uniqueUris.length) {
+          if (report({ added: 0, notFound: songs.length, url: playlist.external_urls?.spotify })) return;
           setStatus(
             "✅ Playlist criada, mas nenhuma música foi encontrada no Spotify com os dados atuais (título/artista)."
           );
@@ -234,6 +248,7 @@ export default function SpotifyCallback() {
           playlistId: playlist.id,
           uris: uniqueUris,
         });
+        if (report({ added: uniqueUris.length, notFound: songs.length - found, url: playlist.external_urls?.spotify })) return;
 
         // limpeza
         sessionStorage.removeItem("spotify_playlist_name");
@@ -244,6 +259,7 @@ export default function SpotifyCallback() {
           window.location.href = "/";
         }, 1200);
       } catch (e) {
+        if (report({ error: e?.message || String(e) })) return;
         setStatus(`Falhou: ${e?.message || String(e)}`);
       }
     })();

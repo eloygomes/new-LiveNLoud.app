@@ -1,6 +1,7 @@
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import React from "react";
 import { useRouter } from "expo-router";
+import ProgressRing from "../ProgressBar/ProgressRing";
 import InstrumentIcon, {
   InstrumentIconName,
 } from "@/components/InstrumentIcon";
@@ -14,6 +15,7 @@ type Props = {
   song: string; // título
   artist: string; // artista
   icon?: InstrumentIconName;
+  progress?: number | string;
 };
 
 export default function ActionSheetGradeOptBtn({
@@ -24,6 +26,7 @@ export default function ActionSheetGradeOptBtn({
   song,
   artist,
   icon = "guitar",
+  progress,
 }: Props) {
   const router = useRouter(); // minúsculo por convenção
 
@@ -55,6 +58,7 @@ export default function ActionSheetGradeOptBtn({
           {status ? "Ready to play" : "Not added"}
         </Text>
       </View>
+      <ProgressRing progress={progress} label={`${text} progression`} />
     </TouchableOpacity>
   );
 }

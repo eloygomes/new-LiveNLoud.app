@@ -74,6 +74,7 @@ import Filter from "react-native-vector-icons/FontAwesome";
 import FLComp, {
   SelectPayload,
   SongListColumnKey,
+  instrumentProgressColumns,
 } from "@/components/FlatList/FlatList";
 import ActionSheetTemplate from "@/components/ActionSheet/ActionSheet";
 import { ActionSheetRef } from "react-native-actions-sheet";
@@ -98,7 +99,7 @@ const Songlist = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [allSongs, setAllSongs] = useState<SelectPayload[]>([]);
   const [visibleColumns, setVisibleColumns] = useState<SongListColumnKey[]>([
-    "progression",
+    ...instrumentProgressColumns.map(({ key }) => key),
     "notes",
     "instruments",
   ]);
